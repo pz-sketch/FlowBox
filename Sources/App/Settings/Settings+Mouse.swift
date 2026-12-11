@@ -11,7 +11,8 @@ extension SettingsWindowController {
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("鼠标", "Mouse"),
             subtitle: L10n.tr("滚轮方向与平滑滚动(类似 Mos)", "Wheel direction & smooth scrolling (like Mos)"),
-            symbol: "computermouse"
+            symbol: "computermouse.fill",
+            tint: UIStyle.Palette.Category.mouse
         ))
         let accessibilityCard = permissionStatusCard(
             name: L10n.tr("辅助功能 / Accessibility", "Accessibility"),

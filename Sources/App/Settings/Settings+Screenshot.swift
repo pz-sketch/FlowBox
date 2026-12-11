@@ -10,8 +10,9 @@ extension SettingsWindowController {
 
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("框选截图", "Area Screenshot"),
-            subtitle: L10n.tr("类似 Snipaste 的简化版:快捷键冻结屏幕 → 框选 → 画笔 / 马赛克 → 复制", "Snipaste-like: hotkey to freeze → select → annotate → copy"),
-            symbol: "camera.viewfinder"
+            subtitle: L10n.tr("快捷键冻结屏幕 → 框选 → 标注 / 识别 → 复制或保存", "Hotkey to freeze → select → annotate / OCR → copy or save"),
+            symbol: "camera.viewfinder",
+            tint: UIStyle.Palette.Category.screenshot
         ))
 
         let screenCard = permissionStatusCard(

@@ -10,8 +10,9 @@ extension SettingsWindowController {
 
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("全屏录屏", "Screen Recording"),
-            subtitle: L10n.tr("录制主显示器全屏画面 + 系统声音/麦克风,保存为桌面 .mov", "Record main display + system audio / mic, save .mov to Desktop"),
-            symbol: "record.circle"
+            subtitle: L10n.tr("录制主显示器全屏画面 + 系统声音 / 麦克风，保存为桌面 .mov", "Record main display + system audio / mic, save .mov to Desktop"),
+            symbol: "record.circle",
+            tint: UIStyle.Palette.Category.recording
         ))
 
         let permissionsCard = permissionSummaryCard([

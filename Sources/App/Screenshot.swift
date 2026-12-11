@@ -535,11 +535,27 @@ final class OverlayView: NSView {
             }
         }
 
+        var tooltip: String {
+            switch self {
+            case .pen: return L10n.tr("画笔", "Pen")
+            case .mosaic: return L10n.tr("马赛克", "Mosaic")
+            case .text: return L10n.tr("文字", "Text")
+            case .rect: return L10n.tr("矩形", "Rectangle")
+            case .ellipse: return L10n.tr("椭圆", "Ellipse")
+            case .ocr: return L10n.tr("识别文字", "OCR Text")
+            case .undo: return L10n.tr("撤销  ⌘Z", "Undo  ⌘Z")
+            case .save: return L10n.tr("保存到桌面  ⌘S", "Save to Desktop  ⌘S")
+            case .copy: return L10n.tr("复制  ⏎", "Copy  ⏎")
+            case .confirm: return L10n.tr("完成并复制  ⏎", "Done & Copy  ⏎")
+            case .cancel: return L10n.tr("取消  Esc", "Cancel  Esc")
+            }
+        }
+
         var symbolName: String {
             switch self {
-            case .pen: return "pencil"
+            case .pen: return "pencil.tip"
             case .mosaic: return "checkerboard.rectangle"
-            case .text: return "t.square"
+            case .text: return "textformat"
             case .rect: return "rectangle"
             case .ellipse: return "oval"
             case .ocr: return "doc.text.magnifyingglass"
@@ -555,50 +571,60 @@ final class OverlayView: NSView {
     private static let toolbarFont = UIStyle.Text.hudText(11, weight: .medium)
 
     /// 由当前选区计算工具条布局(选区下方,放不下移到上方)
-    /// 返回:面板 rect(相对 view 原点的绝对坐标)、按钮在 view 坐标系中的 rect 列表
-    private func toolbarLayout() -> (rect: CGRect, buttons: [(action: ToolbarAction, rect: CGRect)])? {
+    /// 返回:面板 rect、按钮列表、分组分隔线 X 坐标列表
+    private func toolbarLayout() -> (rect: CGRect, buttons: [(action: ToolbarAction, rect: CGRect)], dividers: [CGFloat])? {
         guard let sel = selectionRect, sel.width >= 8, sel.height >= 8 else { return nil }
-        let order: [ToolbarAction] = [.pen, .rect, .ellipse, .mosaic, .text, .ocr, .undo, .save, .copy, .confirm, .cancel]
-        let pad: CGFloat = 8, innerGap: CGFloat = 2, outerGap: CGFloat = 6, bh: CGFloat = 28
-        let panelH: CGFloat = bh + pad * 2
-        // 紧凑图标按钮；标题保留为 tooltip/accessibility 文案
-        let groupSet: Set<ToolbarAction> = [.pen, .rect, .ellipse]
-        var total: CGFloat = pad
-        for (idx, action) in order.enumerated() {
-            total += 30
-            if idx < order.count - 1 {
-                let next = order[idx + 1]
-                total += (groupSet.contains(action) && groupSet.contains(next)) ? innerGap : outerGap
+        let groups: [[ToolbarAction]] = [
+            [.pen, .rect, .ellipse, .mosaic, .text],
+            [.ocr, .undo],
+            [.save, .copy, .cancel, .confirm],
+        ]
+        let padX: CGFloat = 10, padY: CGFloat = 7
+        let gap: CGFloat = 4, groupGap: CGFloat = 15
+        let bh: CGFloat = 32
+        let panelH: CGFloat = bh + padY * 2
+
+        func buttonWidth(_ action: ToolbarAction) -> CGFloat {
+            action == .confirm ? 40 : 32
+        }
+
+        var total: CGFloat = padX
+        for (gIdx, group) in groups.enumerated() {
+            for (bIdx, action) in group.enumerated() {
+                total += buttonWidth(action)
+                if bIdx < group.count - 1 { total += gap }
             }
+            if gIdx < groups.count - 1 { total += groupGap }
         }
-        total += pad
+        total += padX
+
         // 刘海避让:顶部 safeAreaInset 区域不放工具条
-        let topInset: CGFloat
-        if let screen = window?.screen {
-            topInset = screen.safeAreaInsets.top
-        } else {
-            topInset = 0
-        }
-        let availableTop = bounds.height - topInset - 4
+        let topInset = window?.screen?.safeAreaInsets.top ?? 0
+        let availableBottom = bounds.height - 8
+        let preferredY = sel.maxY + 12
+        let fallbackY = max(topInset + 8, sel.minY - 12 - panelH)
         let origin = CGPoint(
-            x: max(4, min(bounds.width - total - 4, sel.midX - total / 2)),
-            y: sel.maxY + 10 > availableTop - panelH
-                ? sel.minY - 10 - panelH
-                : sel.maxY + 10
+            x: max(8, min(bounds.width - total - 8, sel.midX - total / 2)),
+            y: preferredY + panelH > availableBottom ? fallbackY : preferredY
         )
         let tbRect = CGRect(origin: origin, size: CGSize(width: total, height: panelH))
-        var x = pad
+
+        var x = padX
         var buttons: [(action: ToolbarAction, rect: CGRect)] = []
-        for (idx, action) in order.enumerated() {
-            let w: CGFloat = 30
-            buttons.append((action, CGRect(x: origin.x + x, y: origin.y + pad, width: w, height: bh)))
-            if idx < order.count - 1 {
-                let next = order[idx + 1]
-                let g: CGFloat = (groupSet.contains(action) && groupSet.contains(next)) ? innerGap : outerGap
-                x += w + g
+        var dividers: [CGFloat] = []
+        for (gIdx, group) in groups.enumerated() {
+            for (bIdx, action) in group.enumerated() {
+                let w = buttonWidth(action)
+                buttons.append((action, CGRect(x: origin.x + x, y: origin.y + padY, width: w, height: bh)))
+                x += w
+                if bIdx < group.count - 1 { x += gap }
+            }
+            if gIdx < groups.count - 1 {
+                dividers.append(origin.x + x + groupGap / 2)
+                x += groupGap
             }
         }
-        return (tbRect, buttons)
+        return (tbRect, buttons, dividers)
     }
 
     private var isOCRing = false
@@ -726,7 +752,7 @@ final class OverlayView: NSView {
     }
 
     private func updateCursor(at p: NSPoint) {
-        if let (tbRect, buttons) = toolbarLayout() {
+        if let (tbRect, buttons, _) = toolbarLayout() {
             if buttons.contains(where: { $0.rect.contains(p) }) {
                 NSCursor.pointingHand.set()
                 return
@@ -768,7 +794,7 @@ final class OverlayView: NSView {
         updateCursor(at: p)
 
         let nextHovered: ToolbarAction? = {
-            guard let (_, buttons) = toolbarLayout() else { return nil }
+            guard let (_, buttons, _) = toolbarLayout() else { return nil }
             return buttons.first(where: { $0.rect.contains(p) })?.action
         }()
         var dirty = false
@@ -795,7 +821,7 @@ final class OverlayView: NSView {
     override func resetCursorRects() {
         discardCursorRects()
         if let sel = selectionRect, sel.width >= 8, sel.height >= 8 {
-            if let (tbRect, buttons) = toolbarLayout() {
+            if let (tbRect, buttons, _) = toolbarLayout() {
                 addCursorRect(tbRect, cursor: .arrow)
                 for b in buttons { addCursorRect(b.rect, cursor: .pointingHand) }
             }
@@ -813,7 +839,7 @@ final class OverlayView: NSView {
                 addCursorRect(NSRect(x: sel.maxX, y: sel.minY, width: bounds.width - sel.maxX, height: sel.height), cursor: .arrow)
             }
         } else {
-            if let (tbRect, buttons) = toolbarLayout() {
+            if let (tbRect, buttons, _) = toolbarLayout() {
                 addCursorRect(tbRect, cursor: .arrow)
                 for b in buttons { addCursorRect(b.rect, cursor: .pointingHand) }
                 addCursorRect(NSRect(x: 0, y: 0, width: bounds.width, height: tbRect.minY), cursor: .crosshair)
@@ -837,7 +863,7 @@ final class OverlayView: NSView {
             _ = input.confirmIfNeeded(clickPoint: p)
         }
         // 工具条点击
-        if let (tbRect, buttons) = toolbarLayout(), tbRect.contains(p) {
+        if let (tbRect, buttons, _) = toolbarLayout(), tbRect.contains(p) {
             toolbarDrag = true
             if let hit = buttons.first(where: { $0.rect.contains(p) }) {
                 performToolbar(hit.action)
@@ -1066,10 +1092,15 @@ final class OverlayView: NSView {
         )
         field.font = UIStyle.Text.hudText(OverlayView.textFontSize)
         field.textColor = penColor
-        field.backgroundColor = UIStyle.Palette.HUD.scrim
+        field.backgroundColor = UIStyle.Palette.HUD.toolbarFill
         field.drawsBackground = true
         field.isBordered = false
-        field.focusRingType = .exterior
+        field.wantsLayer = true
+        field.layer?.cornerRadius = 8
+        field.layer?.cornerCurve = .continuous
+        field.layer?.borderWidth = 1.5
+        field.layer?.borderColor = NSColor.controlAccentColor.cgColor
+        field.focusRingType = .none
         field.placeholderString = L10n.tr("输入文字，按 Enter 确认", "Type text, press Enter to confirm")
         field.setAccessibilityLabel(L10n.tr("文字标注输入框", "Annotation text field"))
         field.setAccessibilityHelp(L10n.tr("输入文字后按 Enter 确认，按 Esc 取消", "Press Enter to confirm or Esc to cancel"))
@@ -1149,12 +1180,16 @@ final class OverlayView: NSView {
         guard chrome else { return }
 
         if let sel = selectionRect {
-            // 边框
+            // 双层高对比边框：外层深色压边 + 内层亮白细线，纯白/纯黑画面上均清晰锐利
+            ctx.setStrokeColor(UIStyle.Palette.HUD.selectionOuterStroke.cgColor)
+            ctx.setLineWidth(1)
+            ctx.stroke(sel.insetBy(dx: -1, dy: -1))
             ctx.setStrokeColor(UIStyle.Palette.HUD.selectionStroke.cgColor)
             ctx.setLineWidth(1.5)
             ctx.stroke(sel)
-            // 四角圆形手柄
-            let h: CGFloat = 8
+
+            // 四角精致圆形手柄（白圆 + 深色描边 + 强调色核心点）
+            let h: CGFloat = 9
             let corners = [
                 sel.origin,
                 CGPoint(x: sel.maxX, y: sel.minY),
@@ -1166,65 +1201,62 @@ final class OverlayView: NSView {
                 ctx.setFillColor(UIStyle.Palette.HUD.selectionStroke.cgColor)
                 ctx.fillEllipse(in: r)
                 ctx.setStrokeColor(UIStyle.Palette.HUD.selectionHandleShadow.cgColor)
-                ctx.setLineWidth(1)
+                ctx.setLineWidth(1.2)
                 ctx.strokeEllipse(in: r)
+                let dot = CGRect(x: corner.x - 1.5, y: corner.y - 1.5, width: 3, height: 3)
+                ctx.setFillColor(UIStyle.Palette.HUD.selectionAccent.cgColor)
+                ctx.fillEllipse(in: dot)
             }
             // 尺寸标签(选区上方,越界时移入选区内);未选工具时附带「可拖动」提示
-            var text = L10n.tr("尺寸 \(Int(sel.width)) × \(Int(sel.height))", "Size \(Int(sel.width)) × \(Int(sel.height))")
+            var text = "\(Int(sel.width)) × \(Int(sel.height))"
             if tool == nil {
-                text += L10n.tr("  ·  拖动可移动", "  ·  Drag to move")
+                text += L10n.tr("  ·  拖动移动", "  ·  Drag to move")
             }
-            drawLabel(text, at: NSPoint(x: sel.minX, y: max(4, sel.minY - 26)))
+            drawLabel(text, at: NSPoint(x: sel.minX, y: max(8, sel.minY - 30)))
             // 工具条
             drawToolbar()
             // 马赛克刷头预览(鼠标处的圆圈,示意覆盖范围)
             drawMosaicPreview()
         } else if phase == .idle {
-            // 刘海屏顶部避开 36pt 后字号放大,更醒目
-            drawIdleHint(at: NSPoint(x: bounds.midX, y: 48))
+            // 刘海屏顶部避开安全距离后居中展示引导胶囊
+            let topInset = window?.screen?.safeAreaInsets.top ?? 0
+            drawIdleHint(at: NSPoint(x: bounds.midX, y: max(48, topInset + 24)))
         }
     }
 
-    /// 在覆盖层内绘制工具条(选区下方,越界移到上方) — 亮色高对比方案
+    /// 在覆盖层内绘制深色曜石悬浮胶囊工具条（CleanShot X 高对比风格）
     private func drawToolbar() {
-        guard let (tbRect, buttons) = toolbarLayout() else { return }
+        guard let (tbRect, buttons, dividers) = toolbarLayout() else { return }
         let hud = UIStyle.Palette.HUD.self
-        // 亮色磨砂底板:白底高不透明 + 柔和投影,在压暗(0.35)背景上清晰可辨
+        let pillRadius: CGFloat = 14
+
+        // 深色曜石底板 + 层次投影
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
         shadow.shadowColor = hud.shadow
-        shadow.shadowOffset = NSSize(width: 0, height: 6)
-        shadow.shadowBlurRadius = 16
+        shadow.shadowOffset = NSSize(width: 0, height: 8)
+        shadow.shadowBlurRadius = 22
         shadow.set()
         hud.toolbarFill.setFill()
-        let bgPath = NSBezierPath(roundedRect: tbRect, xRadius: 11, yRadius: 11)
-        bgPath.fill()
+        NSBezierPath(roundedRect: tbRect, xRadius: pillRadius, yRadius: pillRadius).fill()
         NSGraphicsContext.restoreGraphicsState()
-        // 双层细描边提升立体感
-        hud.toolbarBorderOuter.setStroke()
-        NSBezierPath(roundedRect: tbRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 11, yRadius: 11).stroke()
-        hud.toolbarBorderInner.setStroke()
-        NSBezierPath(roundedRect: tbRect.insetBy(dx: 1.5, dy: 1.5), xRadius: 10, yRadius: 10).stroke()
 
-        // 绘图工具分组:浅灰 pill 底座 + 细分隔线
-        if let firstIdx = buttons.firstIndex(where: { $0.0 == .pen }),
-           let lastIdx = buttons.firstIndex(where: { $0.0 == .ellipse }),
-           firstIdx < lastIdx {
-            let firstR = buttons[firstIdx].1
-            let lastR = buttons[lastIdx].1
-            let groupRect = NSRect(x: firstR.minX - 4, y: firstR.minY - 4, width: lastR.maxX - firstR.minX + 8, height: firstR.height + 8)
-            hud.groupFill.setFill()
-            NSBezierPath(roundedRect: groupRect, xRadius: 8, yRadius: 8).fill()
-            hud.groupBorder.setStroke()
-            NSBezierPath(roundedRect: groupRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8).stroke()
-            for idx in [firstIdx + 1, lastIdx] {
-                if idx <= lastIdx {
-                    let rx = buttons[idx].1.minX - 2.5
-                    hud.groupDivider.setFill()
-                    NSBezierPath(roundedRect: NSRect(x: rx, y: groupRect.midY - 8, width: 1, height: 16), xRadius: 0.5, yRadius: 0.5).fill()
-                }
-            }
+        // 外深内亮双层高光描边（玻璃硬件质感）
+        hud.toolbarBorderOuter.setStroke()
+        let outer = NSBezierPath(roundedRect: tbRect.insetBy(dx: 0.5, dy: 0.5), xRadius: pillRadius, yRadius: pillRadius)
+        outer.lineWidth = 1
+        outer.stroke()
+        hud.toolbarBorderInner.setStroke()
+        let inner = NSBezierPath(roundedRect: tbRect.insetBy(dx: 1.5, dy: 1.5), xRadius: pillRadius - 1, yRadius: pillRadius - 1)
+        inner.lineWidth = 1
+        inner.stroke()
+
+        // 三组工具之间的竖向细分隔线
+        hud.groupDivider.setFill()
+        for dx in dividers {
+            NSBezierPath(roundedRect: NSRect(x: dx - 0.5, y: tbRect.midY - 10, width: 1, height: 20), xRadius: 0.5, yRadius: 0.5).fill()
         }
+
         // 按钮
         var hoveredButton: (action: ToolbarAction, rect: CGRect)?
         for (action, r) in buttons {
@@ -1239,37 +1271,37 @@ final class OverlayView: NSView {
             let dimmed = (action == .undo && strokes.isEmpty) || (isOCR && isOCRing)
             if isHovered { hoveredButton = (action, r) }
 
-            // 选中态 / 悬停态
+            let btnRadius: CGFloat = 9
             if isActive {
                 hud.iconActiveFill.setFill()
-                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7).fill()
+                NSBezierPath(roundedRect: r, xRadius: btnRadius, yRadius: btnRadius).fill()
                 hud.iconActiveBorder.setStroke()
-                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7).stroke()
+                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: btnRadius, yRadius: btnRadius).stroke()
             } else if isConfirm {
-                (isHovered ? NSColor.systemGreen : hud.confirmFill).setFill()
-                NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
+                (isHovered ? hud.confirmHover : hud.confirmFill).setFill()
+                NSBezierPath(roundedRect: r, xRadius: btnRadius, yRadius: btnRadius).fill()
             } else if action == .cancel {
-                (isHovered ? NSColor.systemRed.withAlphaComponent(0.14) : hud.groupFill).setFill()
-                NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
+                (isHovered ? hud.cancelHover : hud.groupFill).setFill()
+                NSBezierPath(roundedRect: r, xRadius: btnRadius, yRadius: btnRadius).fill()
             } else if isOCR && isOCRing {
                 hud.groupFill.setFill()
-                NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
+                NSBezierPath(roundedRect: r, xRadius: btnRadius, yRadius: btnRadius).fill()
             } else if isHovered && !dimmed {
-                NSColor.black.withAlphaComponent(0.08).setFill()
-                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7).fill()
+                hud.buttonHover.setFill()
+                NSBezierPath(roundedRect: r, xRadius: btnRadius, yRadius: btnRadius).fill()
             }
 
             if let image = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: action.title) {
                 image.isTemplate = true
-                let iconSize: CGFloat = 17
+                let iconSize: CGFloat = isConfirm ? 16 : 17
                 let iconRect = NSRect(x: r.midX - iconSize / 2, y: r.midY - iconSize / 2, width: iconSize, height: iconSize)
                 let iconColor: NSColor
                 if isConfirm {
                     iconColor = dimmed ? hud.text.withAlphaComponent(0.4) : hud.text
                 } else if action == .cancel && isHovered {
-                    iconColor = NSColor.systemRed
+                    iconColor = NSColor(srgbRed: 1.0, green: 0.42, blue: 0.40, alpha: 1)
                 } else if isActive {
-                    iconColor = dimmed ? hud.iconActive.withAlphaComponent(0.45) : hud.iconActive
+                    iconColor = hud.iconActive
                 } else {
                     iconColor = dimmed ? hud.textOnLightDim : hud.textOnLight
                 }
@@ -1282,12 +1314,12 @@ final class OverlayView: NSView {
             }
         }
 
-        // 悬停按钮的迷你文字提示气泡（贴在工具条下方，靠底边时翻到上方）
+        // 悬停按钮的浮动提示胶囊（附带快捷键提示，靠底边时自动翻到上方）
         if let hovered = hoveredButton {
-            let tipY: CGFloat = tbRect.maxY + 26 < bounds.height
+            let tipY: CGFloat = tbRect.maxY + 30 < bounds.height
                 ? tbRect.maxY + 8
-                : max(4, tbRect.minY - 26)
-            drawLabel(hovered.action.title, at: NSPoint(x: hovered.rect.midX, y: tipY), centered: true)
+                : max(8, tbRect.minY - 30)
+            drawLabel(hovered.action.tooltip, at: NSPoint(x: hovered.rect.midX, y: tipY), centered: true)
         }
     }
 
@@ -1373,36 +1405,63 @@ final class OverlayView: NSView {
 
     private func drawIdleHint(at point: NSPoint) {
         let hud = UIStyle.Palette.HUD.self
-        let font = UIStyle.Text.hudText(15)
-        let text = L10n.tr("拖动框选截图区域  ·  Enter / 确认 复制  ·  Esc / 右键 取消", "Drag to select  ·  Enter to copy  ·  Esc / Right-click to cancel")
+        let font = UIStyle.Text.hudText(13.5, weight: .medium)
+        let text = L10n.tr("拖动框选截图区域  ·  Enter 复制  ·  Esc / 右键 取消", "Drag to select  ·  Enter to copy  ·  Esc / Right-click to cancel")
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: hud.text]
         let size = (text as NSString).size(withAttributes: attrs)
-        let pad: CGFloat = 12
-        let boxW = size.width + pad * 2
-        let boxH = size.height + pad
+        let padX: CGFloat = 18
+        let padY: CGFloat = 9
+        let boxW = ceil(size.width) + padX * 2
+        let boxH = ceil(size.height) + padY * 2
+        let radius = boxH / 2
         var boxX = point.x - boxW / 2
         boxX = max(8, min(boxX, bounds.width - boxW - 8))
-        let boxY = point.y - pad / 2
-        hud.scrimStrong.setFill()
-        NSBezierPath(roundedRect: NSRect(x: boxX, y: boxY, width: boxW, height: boxH), xRadius: 9, yRadius: 9).fill()
-        (text as NSString).draw(at: NSPoint(x: boxX + pad, y: boxY + pad / 2), withAttributes: attrs)
+        let boxY = point.y - boxH / 2
+        let rect = NSRect(x: boxX, y: boxY, width: boxW, height: boxH)
+
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = hud.shadow
+        shadow.shadowOffset = NSSize(width: 0, height: 6)
+        shadow.shadowBlurRadius = 18
+        shadow.set()
+        hud.toolbarFill.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        hud.toolbarBorderInner.setStroke()
+        NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius).stroke()
+        (text as NSString).draw(at: NSPoint(x: boxX + padX, y: boxY + padY), withAttributes: attrs)
     }
 
     private func drawLabel(_ text: String, at point: NSPoint, centered: Bool = false) {
         let hud = UIStyle.Palette.HUD.self
-        let font = UIStyle.Text.hudMono(11)
+        let font = UIStyle.Text.hudMono(11.5, weight: .medium)
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: hud.text]
         let size = (text as NSString).size(withAttributes: attrs)
-        let pad: CGFloat = 7
-        let boxW = size.width + pad * 2
-        let boxH = size.height + pad
-        var boxX = point.x - pad
-        if centered { boxX = point.x - boxW / 2 }
-        boxX = max(4, min(boxX, bounds.width - boxW - 4))
-        let boxY = max(4, point.y - pad / 2)
+        let padX: CGFloat = 10
+        let padY: CGFloat = 5
+        let boxW = ceil(size.width) + padX * 2
+        let boxH = ceil(size.height) + padY * 2
+        let radius = boxH / 2
+        var boxX = centered ? point.x - boxW / 2 : point.x
+        boxX = max(6, min(boxX, bounds.width - boxW - 6))
+        let boxY = max(6, min(bounds.height - boxH - 6, point.y))
+        let rect = NSRect(x: boxX, y: boxY, width: boxW, height: boxH)
+
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
+        shadow.shadowOffset = NSSize(width: 0, height: 3)
+        shadow.shadowBlurRadius = 10
+        shadow.set()
         hud.labelFill.setFill()
-        NSBezierPath(roundedRect: NSRect(x: boxX, y: boxY, width: boxW, height: boxH), xRadius: 5, yRadius: 5).fill()
-        (text as NSString).draw(at: NSPoint(x: boxX + pad, y: boxY + pad / 2), withAttributes: attrs)
+        NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        hud.panelBorder.setStroke()
+        NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius).stroke()
+        (text as NSString).draw(at: NSPoint(x: boxX + padX, y: boxY + padY), withAttributes: attrs)
     }
 
     /// 背景按块大小像素化(马赛克贴图),坐标与原图对齐

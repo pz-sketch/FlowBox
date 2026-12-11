@@ -11,7 +11,8 @@ extension SettingsWindowController {
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("新建文件模板", "New File Templates"),
             subtitle: L10n.tr("勾选的会出现在「新建文件」子菜单", "Checked items appear in the New File submenu"),
-            symbol: "doc.badge.plus"
+            symbol: "doc.badge.plus",
+            tint: UIStyle.Palette.Category.template
         ))
 
         listStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp4)

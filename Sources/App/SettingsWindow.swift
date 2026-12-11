@@ -99,15 +99,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     var sidebarPages: [NSView] = []
     var tabView: NSTabView!
 
-    /// 分类定义（顺序与下方 buildXxxTab 调用一一对应）
-    private static let categories: [(zh: String, en: String, symbol: String)] = [
-        ("菜单", "Menu", "list.bullet.indent"),
-        ("鼠标", "Mouse", "computermouse"),
-        ("模板", "Templates", "doc.badge.plus"),
-        ("截图", "Screenshot", "camera.viewfinder"),
-        ("录屏", "Recording", "video.badge.waveform"),
-        ("人脸", "Presence", "person.crop.circle.badge.checkmark"),
-        ("关于", "About", "info.circle"),
+    /// 分类定义（顺序与下方 buildXxxTab 调用一一对应，各配专属主题色）
+    private static let categories: [(zh: String, en: String, symbol: String, tint: () -> NSColor)] = [
+        ("菜单", "Menu", "list.bullet.indent", { UIStyle.Palette.Category.menu }),
+        ("鼠标", "Mouse", "computermouse.fill", { UIStyle.Palette.Category.mouse }),
+        ("模板", "Templates", "doc.badge.plus", { UIStyle.Palette.Category.template }),
+        ("截图", "Screenshot", "camera.viewfinder", { UIStyle.Palette.Category.screenshot }),
+        ("录屏", "Recording", "record.circle", { UIStyle.Palette.Category.recording }),
+        ("人脸", "Presence", "person.crop.circle.badge.checkmark", { UIStyle.Palette.Category.presence }),
+        ("关于", "About", "sparkles", { UIStyle.Palette.Category.about }),
     ]
 
     @objc private func sidebarRowClicked(_ sender: UIStyle.SidebarRow) {
@@ -169,24 +169,36 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         // ===== 侧栏：品牌标识 + 分类导航行（锚顶部）+ 版本号（锚底部）=====
         // 行区与版本号之间不设贯穿视图：侧栏整体上下钉死时，
         // makeKey 布局会把窗口高度压到侧栏内容高度（实测 312pt 的布局循环）
-        let brandRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
+        let brandRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
         let brandIcon = NSImageView()
         brandIcon.image = NSApp.applicationIconImage
         brandIcon.imageScaling = .scaleProportionallyUpOrDown
         brandIcon.translatesAutoresizingMaskIntoConstraints = false
-        brandIcon.widthAnchor.constraint(equalToConstant: 22).isActive = true
-        brandIcon.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        brandIcon.widthAnchor.constraint(equalToConstant: 32).isActive = true
+        brandIcon.heightAnchor.constraint(equalToConstant: 32).isActive = true
         brandRow.addArrangedSubview(brandIcon)
-        brandRow.addArrangedSubview(UIStyle.label("FlowBox", font: UIStyle.Text.display(.semibold), color: UIStyle.Palette.text))
+
+        let brandText = UIStyle.vStack(spacing: 1)
+        brandText.addArrangedSubview(UIStyle.label("FlowBox", font: UIStyle.Text.display(.bold), color: UIStyle.Palette.text))
+        brandText.addArrangedSubview(UIStyle.label(
+            L10n.tr("极简工具箱", "Minimal Toolbox"),
+            font: UIStyle.Text.micro(), color: UIStyle.Palette.textTertiary
+        ))
+        brandRow.addArrangedSubview(brandText)
         content.addSubview(brandRow)
 
-        let sidebar = UIStyle.vStack(spacing: UIStyle.Metrics.sp2)
+        let brandDivider = UIStyle.hairline()
+        brandDivider.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(brandDivider)
+
+        let sidebar = UIStyle.vStack(spacing: UIStyle.Metrics.sp4)
         sidebar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(sidebar)
         for category in Self.categories {
             let row = UIStyle.SidebarRow(
                 symbol: category.symbol,
                 title: L10n.tr(category.zh, category.en),
+                tint: category.tint(),
                 target: self,
                 action: #selector(sidebarRowClicked(_:))
             )
@@ -195,9 +207,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             UIStyle.fillWidth(row, in: sidebar)
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        let versionPill = UIStyle.pill("v" + version, font: UIStyle.Text.mono(10), color: UIStyle.Palette.textTertiary)
-        versionPill.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(versionPill)
+        let versionRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp6)
+        versionRow.addArrangedSubview(UIStyle.pill("v" + version, font: UIStyle.Text.mono(10, weight: .medium), color: UIStyle.Palette.textSecondary))
+        versionRow.addArrangedSubview(UIStyle.spacer())
+        versionRow.addArrangedSubview(UIStyle.label("⌘1–7", font: UIStyle.Text.mono(10), color: UIStyle.Palette.textTertiary))
+        versionRow.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(versionRow)
 
         // ===== 内容列：页面滚动区 + 底部状态行 =====
         let column = NSView()
@@ -272,14 +287,19 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             // 侧栏品牌与行区从红绿灯安全距离下开始（只锚顶，版本号只锚底，中间不贯穿）
             brandRow.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp14),
             brandRow.trailingAnchor.constraint(lessThanOrEqualTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp12),
-            brandRow.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.titlebarClearance + UIStyle.Metrics.sp4),
+            brandRow.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.titlebarClearance + UIStyle.Metrics.sp2),
+
+            brandDivider.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp14),
+            brandDivider.trailingAnchor.constraint(equalTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp14),
+            brandDivider.topAnchor.constraint(equalTo: brandRow.bottomAnchor, constant: UIStyle.Metrics.sp12),
 
             sidebar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp10),
             sidebar.trailingAnchor.constraint(equalTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp10),
-            sidebar.topAnchor.constraint(equalTo: brandRow.bottomAnchor, constant: UIStyle.Metrics.sp14),
+            sidebar.topAnchor.constraint(equalTo: brandDivider.bottomAnchor, constant: UIStyle.Metrics.sp12),
 
-            versionPill.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: UIStyle.Metrics.sp4),
-            versionPill.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -UIStyle.Metrics.sp14),
+            versionRow.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp14),
+            versionRow.trailingAnchor.constraint(equalTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp14),
+            versionRow.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -UIStyle.Metrics.sp14),
 
             column.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
             column.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -359,7 +379,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             inner.addArrangedSubview(hint)
             UIStyle.fillWidth(hint, in: inner)
         }
-        return UIStyle.card(inner, padding: granted ? UIStyle.Metrics.sp12 : UIStyle.Metrics.cardPadding)
+        return UIStyle.card(
+            inner,
+            padding: granted ? UIStyle.Metrics.sp12 : UIStyle.Metrics.cardPadding,
+            tintFill: granted ? UIStyle.Palette.success.withAlphaComponent(0.06) : UIStyle.Palette.warning.withAlphaComponent(0.08),
+            tintBorder: granted ? UIStyle.Palette.success.withAlphaComponent(0.24) : UIStyle.Palette.warning.withAlphaComponent(0.32)
+        )
     }
 
     /// 权限名在卡片标题里带了中英对照（如「屏幕录制 / Screen Recording」），按钮上只用中文短名
@@ -450,20 +475,46 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         UIStyle.hairline()
     }
 
-    func sectionHeader(_ title: String, subtitle: String, symbol: String? = nil) -> NSView {
-        UIStyle.sectionHeader(title: title, subtitle: subtitle, symbol: symbol)
+    func sectionHeader(_ title: String, subtitle: String, symbol: String? = nil, tint: NSColor = UIStyle.Palette.accent) -> NSView {
+        UIStyle.sectionHeader(title: title, subtitle: subtitle, symbol: symbol, tint: tint)
     }
 
-    /// 一行模板:[✓ 名称] [文件名] …… [↑] [↓] [编辑] [删除]
+    /// 根据文件扩展名挑选 SF Symbol，让模板列表一目了然
+    private func templateSymbol(for filename: String) -> String {
+        let ext = (filename as NSString).pathExtension.lowercased()
+        switch ext {
+        case "md", "markdown", "txt": return "doc.text"
+        case "docx", "doc", "rtf": return "doc.richtext"
+        case "xlsx", "xls", "csv": return "tablecells"
+        case "pptx", "ppt": return "rectangle.on.rectangle"
+        case "json", "yaml", "yml", "xml", "plist": return "curlybraces"
+        case "swift", "py", "js", "ts", "sh", "html", "css": return "chevron.left.forwardslash.chevron.right"
+        default: return "doc"
+        }
+    }
+
+    /// 一行模板:[✓ 图标 名称] [文件名] …… [↑] [↓] [编辑] [删除]
     /// 操作按钮靠右对齐，行与行之间按钮位置固定，不会随文件名长度左右游移
     func makeTemplateRow(index: Int, item: NewFileItem) -> NSView {
         let row = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
         row.edgeInsets = NSEdgeInsets(top: UIStyle.Metrics.sp4, left: UIStyle.Metrics.sp6, bottom: UIStyle.Metrics.sp4, right: UIStyle.Metrics.sp6)
 
-        let check = UIStyle.checkbox(item.displayName, target: self, action: #selector(toggleTemplate(_:)))
+        let check = UIStyle.checkbox("", target: self, action: #selector(toggleTemplate(_:)))
         check.tag = index
         check.state = item.enabled ? .on : .off
+        check.setAccessibilityLabel(item.displayName)
         row.addArrangedSubview(check)
+
+        row.addArrangedSubview(UIStyle.iconChip(
+            symbol: templateSymbol(for: item.displayFilename),
+            size: 24,
+            tint: UIStyle.Palette.Category.template,
+            pointSize: 11,
+            solid: false
+        ))
+
+        let nameLabel = UIStyle.label(item.displayName, font: UIStyle.Text.body(.medium), color: UIStyle.Palette.text)
+        row.addArrangedSubview(nameLabel)
 
         row.addArrangedSubview(UIStyle.pill(item.displayFilename))
         row.addArrangedSubview(UIStyle.spacer())
@@ -489,6 +540,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         row.addArrangedSubview(edit)
 
         let remove = smallButton(symbol: "trash", action: #selector(removeTemplate(_:)), tag: index)
+        if let btn = remove as? UIStyle.LayerBackedButton {
+            btn.hoverFillColor = UIStyle.Palette.dangerSoft
+            btn.contentTintColor = UIStyle.Palette.danger.withAlphaComponent(0.8)
+        }
         let removeLabel = L10n.tr("删除模板", "Delete template")
         remove.setAccessibilityLabel(removeLabel)
         remove.toolTip = removeLabel

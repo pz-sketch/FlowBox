@@ -10,8 +10,9 @@ extension SettingsWindowController {
         stack.addArrangedSubview(
             sectionHeader(
                 L10n.tr("人脸看守", "Presence Watch"),
-                subtitle: L10n.tr("本地 AI 检测人脸:离开自动锁屏,纯本机处理,不联网不存图", "On-device face detection: auto-lock when you leave, never leaves your Mac"),
-                symbol: "person.crop.circle.badge.checkmark"
+                subtitle: L10n.tr("本地 AI 检测人脸：离开自动锁屏，纯本机处理，不联网不存图", "On-device face detection: auto-lock when you leave, never leaves your Mac"),
+                symbol: "person.crop.circle.badge.checkmark",
+                tint: UIStyle.Palette.Category.presence
             )
         )
 

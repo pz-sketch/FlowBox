@@ -963,11 +963,15 @@ private final class RecordingControlPanel: NSPanel {
         container.layer?.borderWidth = 1
         contentView = container
 
-        // 独立呼吸红点，避免整个计时文案跟着闪烁晃眼
-        recordDot.frame = NSRect(x: 16, y: (h - 8) / 2, width: 8, height: 8)
+        // 独立呼吸红点 + 柔和红晕，避免整个计时文案跟着闪烁晃眼
+        recordDot.frame = NSRect(x: 16, y: (h - 9) / 2, width: 9, height: 9)
         recordDot.wantsLayer = true
         recordDot.layer?.backgroundColor = NSColor.systemRed.cgColor
-        recordDot.layer?.cornerRadius = 4
+        recordDot.layer?.cornerRadius = 4.5
+        recordDot.layer?.shadowColor = NSColor.systemRed.cgColor
+        recordDot.layer?.shadowOpacity = 0.85
+        recordDot.layer?.shadowRadius = 5
+        recordDot.layer?.shadowOffset = .zero
         container.addSubview(recordDot)
 
         timeLabel.font = UIStyle.Text.hudMono(12.5, weight: .semibold)
@@ -1099,7 +1103,22 @@ private final class CountdownPanel: NSPanel {
         center.translatesAutoresizingMaskIntoConstraints = false
         cv.addSubview(center)
 
-        label.font = UIStyle.Text.hudText(120, weight: .bold)
+        // 居中曜石磨砂圆环承托倒计时数字，高级感远胜裸字浮空
+        let badgeSize: CGFloat = 176
+        let badge = NSView()
+        badge.wantsLayer = true
+        badge.layer?.backgroundColor = UIStyle.Palette.HUD.panel.cgColor
+        badge.layer?.cornerRadius = badgeSize / 2
+        badge.layer?.borderWidth = 1.5
+        badge.layer?.borderColor = UIStyle.Palette.HUD.panelBorder.cgColor
+        badge.layer?.shadowColor = UIStyle.Palette.HUD.shadow.cgColor
+        badge.layer?.shadowOpacity = 1
+        badge.layer?.shadowRadius = 28
+        badge.layer?.shadowOffset = NSSize(width: 0, height: -8)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        center.addSubview(badge)
+
+        label.font = UIStyle.Text.hudText(96, weight: .bold)
         label.textColor = UIStyle.Palette.HUD.text
         label.alignment = .center
         label.backgroundColor = .clear
@@ -1108,10 +1127,10 @@ private final class CountdownPanel: NSPanel {
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setAccessibilityElement(true)
         label.setAccessibilityLabel(L10n.tr("录屏倒计时", "Recording countdown"))
-        center.addSubview(label)
+        badge.addSubview(label)
 
         let hint = NSTextField(labelWithString: L10n.tr("即将开始全屏录制  ·  顶部控制条可停止", "Fullscreen recording will start  ·  Use top bar to stop"))
-        hint.font = UIStyle.Text.hudText(14, weight: .medium)
+        hint.font = UIStyle.Text.hudText(13.5, weight: .medium)
         hint.textColor = UIStyle.Palette.HUD.textDim
         hint.alignment = .center
         hint.translatesAutoresizingMaskIntoConstraints = false
@@ -1119,7 +1138,7 @@ private final class CountdownPanel: NSPanel {
         hint.setAccessibilityLabel(L10n.tr("录屏提示：按 Esc 取消", "Recording hint: press Esc to cancel"))
         center.addSubview(hint)
 
-        // HUD 风格按钮：半透明白底 + 描边，与深色遮罩统一（系统 rounded 按钮压在遮罩上太突兀）
+        // HUD 风格按钮：半透明白底 + 描边，与深色遮罩统一
         let cancel = HUDPillButton()
         cancel.bezelStyle = .inline
         cancel.isBordered = false
@@ -1128,9 +1147,9 @@ private final class CountdownPanel: NSPanel {
         cancel.fill = cancel.normalFill
         cancel.stroke = UIStyle.Palette.HUD.panelBorder
         cancel.strokeWidth = 1
-        cancel.radius = UIStyle.Metrics.hudRadiusS
-        cancel.attributedTitle = NSAttributedString(string: L10n.tr("取消录制", "Cancel Recording"), attributes: [
-            .foregroundColor: UIStyle.Palette.HUD.text, .font: UIStyle.Text.hudText(13),
+        cancel.radius = 17
+        cancel.attributedTitle = NSAttributedString(string: L10n.tr("取消录制  Esc", "Cancel  Esc"), attributes: [
+            .foregroundColor: UIStyle.Palette.HUD.text, .font: UIStyle.Text.hudText(13, weight: .medium),
         ])
         cancel.contentTintColor = UIStyle.Palette.HUD.text
         cancel.target = self
@@ -1145,17 +1164,22 @@ private final class CountdownPanel: NSPanel {
             center.centerXAnchor.constraint(equalTo: cv.centerXAnchor),
             center.centerYAnchor.constraint(equalTo: cv.centerYAnchor),
 
-            label.topAnchor.constraint(equalTo: center.topAnchor),
-            label.centerXAnchor.constraint(equalTo: center.centerXAnchor),
+            badge.topAnchor.constraint(equalTo: center.topAnchor),
+            badge.centerXAnchor.constraint(equalTo: center.centerXAnchor),
+            badge.widthAnchor.constraint(equalToConstant: badgeSize),
+            badge.heightAnchor.constraint(equalToConstant: badgeSize),
 
-            hint.topAnchor.constraint(equalTo: label.bottomAnchor, constant: UIStyle.Metrics.sp12),
+            label.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
+
+            hint.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: UIStyle.Metrics.sp20),
             hint.centerXAnchor.constraint(equalTo: center.centerXAnchor),
 
-            cancel.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: UIStyle.Metrics.sp20),
+            cancel.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: UIStyle.Metrics.sp16),
             cancel.bottomAnchor.constraint(equalTo: center.bottomAnchor),
             cancel.centerXAnchor.constraint(equalTo: center.centerXAnchor),
-            cancel.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
-            cancel.heightAnchor.constraint(equalToConstant: 32),
+            cancel.widthAnchor.constraint(greaterThanOrEqualToConstant: 156),
+            cancel.heightAnchor.constraint(equalToConstant: 34),
         ])
     }
 

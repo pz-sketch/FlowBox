@@ -255,7 +255,8 @@ final class GifConvertPanel: NSObject, NSWindowDelegate {
         let header = UIStyle.sectionHeader(
             title: L10n.tr("录屏转 GIF", "Recording → GIF"),
             subtitle: L10n.tr("调整帧率与最大宽度，输出高兼容循环 GIF", "Adjust frame rate and max width to export a looping GIF"),
-            symbol: "film"
+            symbol: "film",
+            tint: UIStyle.Palette.Category.recording
         )
         root.addArrangedSubview(header)
         UIStyle.fillWidth(header, in: root)

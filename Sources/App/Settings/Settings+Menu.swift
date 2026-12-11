@@ -12,7 +12,8 @@ extension SettingsWindowController {
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("菜单", "Menu"),
             subtitle: L10n.tr("选择要在 Finder 右键中显示的功能", "Choose items shown in Finder context menu"),
-            symbol: "list.bullet.indent"
+            symbol: "list.bullet.indent",
+            tint: UIStyle.Palette.Category.menu
         ))
         let menuItems: [(String, String)] = [
             ("copyFolder", L10n.tr("复制当前目录路径", "Copy Folder Path")),
@@ -46,7 +47,8 @@ extension SettingsWindowController {
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("菜单栏", "Menu Bar"),
             subtitle: L10n.tr("收纳被刘海遮挡的图标", "Hide overflow icons behind the notch"),
-            symbol: "menubar.rectangle"
+            symbol: "menubar.rectangle",
+            tint: UIStyle.Palette.Category.menu
         ))
         let hiderPermissionCard = permissionStatusCard(
             name: L10n.tr("屏幕录制 / Screen Recording", "Screen Recording"),

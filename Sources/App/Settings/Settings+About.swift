@@ -72,7 +72,7 @@ extension SettingsWindowController {
 
         // ========== 界面语言 ==========
         let langRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp12)
-        langRow.addArrangedSubview(UIStyle.iconChip(symbol: "globe", size: 28, tint: UIStyle.Palette.accent, pointSize: 13))
+        langRow.addArrangedSubview(UIStyle.iconChip(symbol: "globe", size: 30, tint: UIStyle.Palette.Category.about, pointSize: 14, solid: true))
         let langTextStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp2)
         langTextStack.addArrangedSubview(UIStyle.label(
             L10n.tr("界面语言", "Language"),
@@ -103,29 +103,25 @@ extension SettingsWindowController {
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("功能一览", "Features"),
             subtitle: L10n.tr("为 Finder 与日常创作流程做小而美的增强", "Small, refined enhancements for Finder and daily workflows"),
-            symbol: "sparkles"
+            symbol: "sparkles",
+            tint: UIStyle.Palette.Category.about
         ))
         let featInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
-        let features: [(String, String, String)] = [
-            ("list.bullet.indent", L10n.tr("右键增强", "Finder Menu"), L10n.tr("复制路径 · 终端打开 · 返回上级 · 新建文件模板", "Copy path · Open in Terminal · Enclosing folder · File templates")),
-            ("computermouse", L10n.tr("鼠标增强", "Mouse"), L10n.tr("外接鼠标滚轮反向 · 平滑惯性滚动", "Reverse wheel · Smooth inertial scrolling")),
-            ("camera.viewfinder", L10n.tr("框选截图", "Screenshot"), L10n.tr("画笔 · 形状 · 马赛克 · 文字 · 本地 OCR 识别", "Pen · Shapes · Mosaic · Text · On-device OCR")),
-            ("video.badge.waveform", L10n.tr("全屏录屏", "Recording"), L10n.tr("系统声音 · 麦克风 · 摄像头画中画 · 转 GIF", "System audio · Mic · Camera PiP · Export GIF")),
-            ("person.crop.circle.badge.checkmark", L10n.tr("人脸看守", "Presence Watch"), L10n.tr("本地离线检测，离开或陌生人靠近自动锁屏", "On-device detection; auto-locks when away")),
-            ("shield.lefthalf.filled", L10n.tr("去除隔离", "De-Quarantine"), L10n.tr("拖入 .app / .dmg / .pkg 一键清理 quarantine", "Drop .app / .dmg / .pkg to clear quarantine")),
-            ("menubar.rectangle", L10n.tr("菜单栏收纳", "Menu Bar"), L10n.tr("收纳被刘海或空间挤掉的菜单栏图标", "Collapse overflow icons behind the notch")),
+        let features: [(String, NSColor, String, String)] = [
+            ("list.bullet.indent", UIStyle.Palette.Category.menu, L10n.tr("右键增强", "Finder Menu"), L10n.tr("复制路径 · 终端打开 · 返回上级 · 新建文件模板", "Copy path · Open in Terminal · Enclosing folder · File templates")),
+            ("computermouse.fill", UIStyle.Palette.Category.mouse, L10n.tr("鼠标增强", "Mouse"), L10n.tr("外接鼠标滚轮反向 · 平滑惯性滚动", "Reverse wheel · Smooth inertial scrolling")),
+            ("camera.viewfinder", UIStyle.Palette.Category.screenshot, L10n.tr("框选截图", "Screenshot"), L10n.tr("画笔 · 形状 · 马赛克 · 文字 · 本地 OCR 识别", "Pen · Shapes · Mosaic · Text · On-device OCR")),
+            ("record.circle", UIStyle.Palette.Category.recording, L10n.tr("全屏录屏", "Recording"), L10n.tr("系统声音 · 麦克风 · 摄像头画中画 · 转 GIF", "System audio · Mic · Camera PiP · Export GIF")),
+            ("person.crop.circle.badge.checkmark", UIStyle.Palette.Category.presence, L10n.tr("人脸看守", "Presence Watch"), L10n.tr("本地离线检测，离开或陌生人靠近自动锁屏", "On-device detection; auto-locks when away")),
+            ("shield.lefthalf.filled", UIStyle.Palette.neutralTint, L10n.tr("去除隔离", "De-Quarantine"), L10n.tr("拖入 .app / .dmg / .pkg 一键清理 quarantine", "Drop .app / .dmg / .pkg to clear quarantine")),
+            ("menubar.rectangle", UIStyle.Palette.Category.template, L10n.tr("菜单栏收纳", "Menu Bar"), L10n.tr("收纳被刘海或空间挤掉的菜单栏图标", "Collapse overflow icons behind the notch")),
         ]
         for (idx, item) in features.enumerated() {
-            let (sym, name, desc) = item
+            let (sym, tint, name, desc) = item
             let row = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
-            let iv = NSImageView(image: NSImage(systemSymbolName: sym, accessibilityDescription: nil) ?? NSImage())
-            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .medium)
-            iv.contentTintColor = UIStyle.Palette.accent
-            iv.translatesAutoresizingMaskIntoConstraints = false
-            iv.widthAnchor.constraint(equalToConstant: 16).isActive = true
-            row.addArrangedSubview(iv)
-            let nameLabel = UIStyle.label(name, font: UIStyle.Text.body(.medium), color: UIStyle.Palette.text)
-            nameLabel.widthAnchor.constraint(equalToConstant: 86).isActive = true
+            row.addArrangedSubview(UIStyle.iconChip(symbol: sym, size: 22, tint: tint, pointSize: 10.5, solid: true))
+            let nameLabel = UIStyle.label(name, font: UIStyle.Text.body(.semibold), color: UIStyle.Palette.text)
+            nameLabel.widthAnchor.constraint(equalToConstant: 82).isActive = true
             row.addArrangedSubview(nameLabel)
             let descLabel = UIStyle.label(desc, font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
             descLabel.lineBreakMode = .byTruncatingTail
@@ -146,7 +142,8 @@ extension SettingsWindowController {
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("数据与支持", "Data & Support"),
             subtitle: L10n.tr("快速访问配置、日志与诊断信息", "Quick access to config, logs, and diagnostics"),
-            symbol: "folder.badge.gearshape"
+            symbol: "folder.badge.gearshape",
+            tint: UIStyle.Palette.Category.menu
         ))
         let linkInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
         let btnRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)

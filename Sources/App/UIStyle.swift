@@ -38,8 +38,8 @@ enum UIStyle {
         /// 常用尺寸
         static let controlHeight: CGFloat = 28
         static let smallControlHeight: CGFloat = 24
-        static let iconButtonSize: CGFloat = 26
-        static let chipSize: CGFloat = 30
+        static let iconButtonSize: CGFloat = 28
+        static let chipSize: CGFloat = 36
         /// 滑杆与数值输入框（设置页所有参数行共用同一宽度，避免各行参差）
         static let sliderWidth: CGFloat = 156
         static let numberFieldWidth: CGFloat = 62
@@ -47,20 +47,20 @@ enum UIStyle {
         static let labelColumnWidth: CGFloat = 200
 
         /// 设置窗口（左侧栏 + 右内容列）
-        static let windowWidth: CGFloat = 860
+        static let windowWidth: CGFloat = 880
         /// 默认高度取「让大多数 Tab 免滚动」的值：内容更长的 Tab 在窗口内滚动，窗口本身不再随 Tab 变形
-        static let windowHeight: CGFloat = 650
-        static let minimumWindowWidth: CGFloat = 740
-        static let minimumWindowHeight: CGFloat = 440
+        static let windowHeight: CGFloat = 670
+        static let minimumWindowWidth: CGFloat = 760
+        static let minimumWindowHeight: CGFloat = 460
 
         /// 侧边栏导航列（红绿灯压在其上方，行区从安全距离下开始）
-        static let sidebarWidth: CGFloat = 196
-        static let sidebarRowHeight: CGFloat = 34
+        static let sidebarWidth: CGFloat = 212
+        static let sidebarRowHeight: CGFloat = 38
         /// 设置窗口内容区左右内边距，也是窗口顶部留白（透明标题栏下）
-        static let windowPadding: CGFloat = 24
-        static let windowTopInset: CGFloat = 20
+        static let windowPadding: CGFloat = 26
+        static let windowTopInset: CGFloat = 22
         /// 透明标题栏窗口里，内容首行需要避开的红黄绿按钮区域高度
-        static let titlebarClearance: CGFloat = 36
+        static let titlebarClearance: CGFloat = 38
 
         /// 卡片内边距
         static let cardPadding: CGFloat = 16
@@ -112,64 +112,81 @@ enum UIStyle {
         static var neutralTint: NSColor { .systemOrange }
         static var neutralSoft: NSColor { .systemOrange.withAlphaComponent(0.14) }
 
-        /// HUD 色板：压在用户屏幕画面上，不跟随系统深浅色，固定高对比取值
+        /// 各功能分类专属主题色（对齐 macOS 系统设置彩色圆角图标徽章）
+        enum Category {
+            static var menu: NSColor { .systemBlue }
+            static var mouse: NSColor { .systemIndigo }
+            static var template: NSColor { .systemTeal }
+            static var screenshot: NSColor { .systemOrange }
+            static var recording: NSColor { .systemRed }
+            static var presence: NSColor { .systemGreen }
+            static var about: NSColor { .systemPurple }
+        }
+
+        /// HUD 色板：压在用户屏幕画面上，不跟随系统深浅色，采用深色曜石玻璃高对比方案
         enum HUD {
-            /// 悬浮条/底板
-            static let panel = NSColor(white: 0.14, alpha: 0.92)
-            static let panelBorder = NSColor.white.withAlphaComponent(0.12)
-            static let separator = NSColor.white.withAlphaComponent(0.14)
+            /// 悬浮条/底板（深色磨砂曜石质感）
+            static let panel = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.90)
+            static let panelBorder = NSColor.white.withAlphaComponent(0.15)
+            static let panelOuterBorder = NSColor.black.withAlphaComponent(0.42)
+            static let separator = NSColor.white.withAlphaComponent(0.15)
 
             /// 压暗整屏（截图选区之外、倒计时遮罩）
-            static let scrim = NSColor.black.withAlphaComponent(0.35)
-            static let scrimStrong = NSColor.black.withAlphaComponent(0.72)
+            static let scrim = NSColor.black.withAlphaComponent(0.38)
+            static let scrimStrong = NSColor(srgbRed: 0.08, green: 0.09, blue: 0.11, alpha: 0.86)
             /// 自动消失的结果提示条
-            static let toastFill = NSColor.black.withAlphaComponent(0.76)
+            static let toastFill = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.92)
 
-            /// 亮色工具条（截图标注重叠层）
-            static let toolbarFill = NSColor.white.withAlphaComponent(0.94)
-            static let toolbarBorderOuter = NSColor.black.withAlphaComponent(0.10)
-            static let toolbarBorderInner = NSColor.white.withAlphaComponent(0.65)
-            static let groupFill = NSColor.black.withAlphaComponent(0.06)
-            static let groupBorder = NSColor.black.withAlphaComponent(0.07)
-            static let groupDivider = NSColor.black.withAlphaComponent(0.10)
-            static let confirmFill = NSColor.systemGreen.withAlphaComponent(0.95)
-            static let iconActive = NSColor.controlAccentColor
-            static let iconActiveFill = NSColor.controlAccentColor.withAlphaComponent(0.15)
-            static let iconActiveBorder = NSColor.controlAccentColor.withAlphaComponent(0.22)
-            static let labelFill = NSColor.black.withAlphaComponent(0.6)
-            static let hintFill = NSColor.black.withAlphaComponent(0.55)
+            /// 截图工具条（深色曜石悬浮胶囊）
+            static let toolbarFill = NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 0.92)
+            static let toolbarBorderOuter = NSColor.black.withAlphaComponent(0.45)
+            static let toolbarBorderInner = NSColor.white.withAlphaComponent(0.16)
+            static let groupFill = NSColor.white.withAlphaComponent(0.06)
+            static let groupBorder = NSColor.white.withAlphaComponent(0.10)
+            static let groupDivider = NSColor.white.withAlphaComponent(0.14)
+            static let buttonHover = NSColor.white.withAlphaComponent(0.14)
+            static let confirmFill = NSColor(srgbRed: 0.18, green: 0.78, blue: 0.44, alpha: 1.0)
+            static let confirmHover = NSColor(srgbRed: 0.22, green: 0.84, blue: 0.49, alpha: 1.0)
+            static let cancelHover = NSColor.systemRed.withAlphaComponent(0.26)
+            static let iconActive = NSColor.white
+            static let iconActiveFill = NSColor.controlAccentColor
+            static let iconActiveBorder = NSColor.white.withAlphaComponent(0.28)
+            static let labelFill = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.88)
+            static let hintFill = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.86)
 
             /// 文字
             static let text = NSColor.white
-            static let textDim = NSColor.white.withAlphaComponent(0.9)
-            static let textOnLight = NSColor.black.withAlphaComponent(0.88)
-            static let textOnLightDim = NSColor.black.withAlphaComponent(0.32)
+            static let textDim = NSColor.white.withAlphaComponent(0.86)
+            static let textOnLight = NSColor.white.withAlphaComponent(0.92)
+            static let textOnLightDim = NSColor.white.withAlphaComponent(0.32)
 
             /// 选区与手柄
             static let selectionStroke = NSColor.white
+            static let selectionOuterStroke = NSColor.black.withAlphaComponent(0.42)
+            static let selectionAccent = NSColor.controlAccentColor
             static let selectionHandleShadow = NSColor.black.withAlphaComponent(0.45)
 
             /// 阴影
-            static let shadow = NSColor.black.withAlphaComponent(0.22)
+            static let shadow = NSColor.black.withAlphaComponent(0.38)
         }
     }
 
     // MARK: - 3. 排版标度
 
     enum Text {
-        /// 18pt semibold — 关于页大标题
-        static func hero(_ weight: NSFont.Weight = .semibold) -> NSFont { .systemFont(ofSize: 18, weight: weight) }
-        /// 15pt — 窗口主标题
-        static func display(_ weight: NSFont.Weight = .semibold) -> NSFont { .systemFont(ofSize: 15, weight: weight) }
-        /// 13pt — 区块标题
-        static func title(_ weight: NSFont.Weight = .semibold) -> NSFont { .systemFont(ofSize: 13, weight: weight) }
-        /// 12pt — 正文与控件标签
-        static func body(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 12, weight: weight) }
+        /// 20pt bold — 页面主标题与关于页大标题
+        static func hero(_ weight: NSFont.Weight = .bold) -> NSFont { .systemFont(ofSize: 20, weight: weight) }
+        /// 16pt — 区块大标题
+        static func display(_ weight: NSFont.Weight = .semibold) -> NSFont { .systemFont(ofSize: 16, weight: weight) }
+        /// 13.5pt — 卡片/区块标题
+        static func title(_ weight: NSFont.Weight = .semibold) -> NSFont { .systemFont(ofSize: 13.5, weight: weight) }
+        /// 12.5pt — 正文与控件标签
+        static func body(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 12.5, weight: weight) }
         /// 13pt — 长文本阅读（OCR 结果、模板内容等）
         static func reading(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 13, weight: weight) }
-        /// 11pt — 说明文字
-        static func caption(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 11, weight: weight) }
-        /// 10.5pt — 次级说明
+        /// 11.5pt — 说明文字
+        static func caption(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 11.5, weight: weight) }
+        /// 10.5pt — 分组眉标与次级说明
         static func micro(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 10.5, weight: weight) }
         /// 10pt — 脚注/徽标
         static func footnote(_ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: 10, weight: weight) }
@@ -203,6 +220,8 @@ enum UIStyle {
         var stroke: NSColor? { didSet { syncLayer() } }
         var radius: CGFloat = 0 { didSet { syncLayer() } }
         var strokeWidth: CGFloat = 0 { didSet { syncLayer() } }
+        /// 柔和投影（用于卡片与悬浮徽章，深浅色自动重解析）
+        var elevationShadow: Bool = false { didSet { syncLayer() } }
         /// 连续圆角（胶囊/卡片观感更顺）
         var continuousCorner: Bool = true
 
@@ -221,6 +240,16 @@ enum UIStyle {
             layer.cornerRadius = radius
             if continuousCorner { layer.cornerCurve = .continuous }
             layer.borderWidth = strokeWidth
+            if elevationShadow {
+                layer.masksToBounds = false
+                layer.shadowColor = NSColor.black.cgColor
+                let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                layer.shadowOpacity = isDark ? 0.28 : 0.065
+                layer.shadowRadius = isDark ? 10 : 8
+                layer.shadowOffset = NSSize(width: 0, height: -2)
+            } else {
+                layer.shadowOpacity = 0
+            }
             effectiveAppearance.performAsCurrentDrawingAppearance {
                 layer.backgroundColor = fill?.cgColor
                 layer.borderColor = stroke?.cgColor
@@ -423,17 +452,27 @@ enum UIStyle {
         return v
     }
 
-    /// 图标方块：圆角底 + SF Symbol
+    /// 图标徽章：饱满彩色圆角方块 + 白色 SF Symbol（对齐 macOS 系统设置辨识度）
     static func iconChip(
         symbol: String,
         size: CGFloat = Metrics.chipSize,
         tint: NSColor = Palette.accent,
         background: NSColor? = nil,
-        pointSize: CGFloat = 14
+        pointSize: CGFloat = 16,
+        solid: Bool = true
     ) -> NSView {
         let box = LayerBackedView()
-        box.fill = background ?? tint.withAlphaComponent(0.10)
-        box.radius = Metrics.radiusM
+        if solid {
+            box.fill = background ?? tint
+            box.stroke = NSColor.white.withAlphaComponent(0.22)
+            box.strokeWidth = 0.75
+            box.elevationShadow = (size >= 30)
+        } else {
+            box.fill = background ?? tint.withAlphaComponent(0.13)
+            box.stroke = tint.withAlphaComponent(0.22)
+            box.strokeWidth = 0.75
+        }
+        box.radius = max(6, size * 0.27)
         box.translatesAutoresizingMaskIntoConstraints = false
         box.widthAnchor.constraint(equalToConstant: size).isActive = true
         box.heightAnchor.constraint(equalToConstant: size).isActive = true
@@ -441,8 +480,8 @@ enum UIStyle {
         let iv = NSImageView()
         if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
             iv.image = img
-            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .medium)
-            iv.contentTintColor = tint
+            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
+            iv.contentTintColor = solid ? .white : tint
         }
         iv.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(iv)
@@ -455,49 +494,73 @@ enum UIStyle {
 
     // MARK: - 5. 卡片
 
-    /// 卡片外观（作用于 NSBox）
+    /// 分组眉标（贴在卡片上方的小号分组名，建立清晰扫视节奏）
+    static func groupTitle(_ text: String) -> NSTextField {
+        let l = label(text, font: Text.micro(.semibold), color: Palette.textSecondary)
+        return l
+    }
+
+    /// 卡片外观（作用于 NSBox —— 保留兼容）
     static func applyCardStyle(_ box: NSBox) {
         box.boxType = .custom
         box.borderWidth = 1
         box.borderColor = Palette.cardBorder
-        box.cornerRadius = Metrics.radiusL
+        box.cornerRadius = 14
         box.fillColor = Palette.card
         box.titlePosition = .noTitle
         box.wantsLayer = true
-        // 分组卡片不做投影：系统设置用的就是「浅底 + 细描边」，投影会让一排卡片显得零散
+        box.layer?.cornerCurve = .continuous
         box.layer?.masksToBounds = false
     }
 
-    /// 把内容包进一张卡片，返回 NSBox
-    static func card(_ inner: NSView, padding: CGFloat = Metrics.cardPadding) -> NSBox {
+    /// 把内容包进一张带细腻描边与柔和悬浮层次的卡片
+    static func card(_ inner: NSView, padding: CGFloat = Metrics.cardPadding, tintFill: NSColor? = nil, tintBorder: NSColor? = nil) -> NSBox {
         let box = NSBox()
-        applyCardStyle(box)
+        box.boxType = .custom
+        box.borderWidth = 0
+        box.fillColor = .clear
+        box.titlePosition = .noTitle
         box.translatesAutoresizingMaskIntoConstraints = false
         box.contentViewMargins = .zero
+
+        let surface = LayerBackedView()
+        surface.fill = tintFill ?? Palette.card
+        surface.stroke = tintBorder ?? Palette.controlBorder
+        surface.strokeWidth = 1
+        surface.radius = 14
+        surface.elevationShadow = (tintFill == nil)
+        surface.translatesAutoresizingMaskIntoConstraints = false
+
         inner.translatesAutoresizingMaskIntoConstraints = false
         guard let content = box.contentView else { return box }
-        content.addSubview(inner)
+        content.addSubview(surface)
+        surface.addSubview(inner)
         NSLayoutConstraint.activate([
-            inner.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
-            inner.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
-            inner.topAnchor.constraint(equalTo: content.topAnchor, constant: padding),
-            inner.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -padding),
+            surface.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            surface.topAnchor.constraint(equalTo: content.topAnchor),
+            surface.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+
+            inner.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: padding),
+            inner.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -padding),
+            inner.topAnchor.constraint(equalTo: surface.topAnchor, constant: padding),
+            inner.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -padding),
         ])
         return box
     }
 
-    /// 区块头：图标块 + 标题 + 副标题
+    /// 区块头：彩色圆角图标徽章 + 20pt 主标题 + 清晰副标题
     static func sectionHeader(
         title: String,
         subtitle: String,
         symbol: String? = nil,
         tint: NSColor = Palette.accent
     ) -> NSView {
-        let row = hStack(spacing: Metrics.sp12)
-        row.addArrangedSubview(iconChip(symbol: symbol ?? "sparkles", size: Metrics.chipSize, tint: tint, pointSize: 14))
+        let row = hStack(spacing: Metrics.sp14)
+        row.addArrangedSubview(iconChip(symbol: symbol ?? "sparkles", size: Metrics.chipSize, tint: tint, pointSize: 17, solid: true))
         let stack = vStack(spacing: Metrics.sp2)
-        stack.addArrangedSubview(label(title, font: Text.display(.semibold), color: Palette.text))
-        let sub = label(subtitle, font: Text.caption(), color: Palette.textSecondary)
+        stack.addArrangedSubview(label(title, font: Text.hero(.bold), color: Palette.text))
+        let sub = label(subtitle, font: Text.body(), color: Palette.textSecondary)
         sub.lineBreakMode = .byWordWrapping
         sub.maximumNumberOfLines = 2
         stack.addArrangedSubview(sub)
@@ -626,15 +689,18 @@ enum UIStyle {
         SwitchRow(title: title, subtitle: subtitle, target: target, action: action)
     }
 
-    /// 侧边栏导航行：SF Symbol + 文字，普通 / 悬停 / 选中三态
+    /// 侧边栏导航行：彩色圆角图标徽章 + 标题 + 左侧选中指示条 + 柔和胶囊底色
     ///
-    /// 选中态用强调色胶囊 + 白字白图标（与收纳菜单 MenuRowView 的自绘高亮同一手法），
-    /// 不依赖系统控件高亮；底色走 LayerBackedView，深浅色切换自动重解析。
+    /// 彩色图标徽章对齐 macOS 系统设置视觉语言，每个分类一眼可辨；
+    /// 选中态采用柔和强调底 + 细描边 + 左侧 3pt 指示条，深浅色下通透耐看。
     final class SidebarRow: NSView {
 
         private let background = LayerBackedView()
+        private let indicator = LayerBackedView()
+        private let iconBadge = LayerBackedView()
         private let iconView = NSImageView()
         private let titleLabel: NSTextField
+        private let badgeTint: NSColor
         private var isHovered = false { didSet { updateAppearance() } }
 
         /// 选中态由导航容器统一维护（行自身不互斥）
@@ -643,7 +709,8 @@ enum UIStyle {
         var target: AnyObject?
         var action: Selector?
 
-        init(symbol: String, title: String, target: AnyObject?, action: Selector?) {
+        init(symbol: String, title: String, tint: NSColor = Palette.accent, target: AnyObject?, action: Selector?) {
+            self.badgeTint = tint
             self.target = target
             self.action = action
             self.titleLabel = label(title, font: Text.body(.medium), color: Palette.text)
@@ -651,18 +718,29 @@ enum UIStyle {
             translatesAutoresizingMaskIntoConstraints = false
 
             background.translatesAutoresizingMaskIntoConstraints = false
-            background.radius = Metrics.radiusM
+            background.radius = 10
             addSubview(background)
 
+            indicator.translatesAutoresizingMaskIntoConstraints = false
+            indicator.radius = 1.5
+            indicator.fill = tint
+            indicator.alphaValue = 0
+            addSubview(indicator)
+
+            iconBadge.translatesAutoresizingMaskIntoConstraints = false
+            iconBadge.radius = 6.5
+            iconBadge.fill = tint
+            iconBadge.stroke = NSColor.white.withAlphaComponent(0.20)
+            iconBadge.strokeWidth = 0.5
+            addSubview(iconBadge)
+
             iconView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-            iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-            iconView.contentTintColor = Palette.textSecondary
+            iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
+            iconView.contentTintColor = .white
             iconView.imageScaling = .scaleProportionallyDown
             iconView.translatesAutoresizingMaskIntoConstraints = false
+            iconBadge.addSubview(iconView)
 
-            // 手动摆而不走 NSStackView:图标要相对文字做 1pt 视觉下沉,
-            // stack 的 centerY 对齐约束会与该微调打架
-            addSubview(iconView)
             addSubview(titleLabel)
 
             NSLayoutConstraint.activate([
@@ -671,14 +749,22 @@ enum UIStyle {
                 background.topAnchor.constraint(equalTo: topAnchor),
                 background.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-                // 图标统一 18×18 视觉框:SF Symbol intrinsic 随形状变化(宽扁/高瘦),
-                // 无框时各行图标基线参差;固定方框 + 等比缩放让所有行图标视觉体量一致
-                iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.sp10),
-                iconView.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 1),
-                iconView.widthAnchor.constraint(equalToConstant: 18),
-                iconView.heightAnchor.constraint(equalToConstant: 18),
-                // 中文字形重心偏下、符号笔画重心偏上,图标相对行中心再沉 1pt 视觉才齐
-                titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: Metrics.sp8),
+                indicator.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+                indicator.centerYAnchor.constraint(equalTo: centerYAnchor),
+                indicator.widthAnchor.constraint(equalToConstant: 3),
+                indicator.heightAnchor.constraint(equalToConstant: 18),
+
+                iconBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Metrics.sp10),
+                iconBadge.centerYAnchor.constraint(equalTo: centerYAnchor),
+                iconBadge.widthAnchor.constraint(equalToConstant: 24),
+                iconBadge.heightAnchor.constraint(equalToConstant: 24),
+
+                iconView.centerXAnchor.constraint(equalTo: iconBadge.centerXAnchor),
+                iconView.centerYAnchor.constraint(equalTo: iconBadge.centerYAnchor),
+                iconView.widthAnchor.constraint(equalToConstant: 14),
+                iconView.heightAnchor.constraint(equalToConstant: 14),
+
+                titleLabel.leadingAnchor.constraint(equalTo: iconBadge.trailingAnchor, constant: Metrics.sp10),
                 titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
                 titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Metrics.sp10),
 
@@ -688,6 +774,7 @@ enum UIStyle {
             setAccessibilityElement(true)
             setAccessibilityRole(.button)
             setAccessibilityLabel(title)
+            updateAppearance()
         }
 
         @available(*, unavailable)
@@ -714,18 +801,30 @@ enum UIStyle {
 
         private func updateAppearance() {
             if isSelected {
-                background.fill = Palette.accent
-                iconView.contentTintColor = .white
-                titleLabel.textColor = .white
+                background.fill = badgeTint.withAlphaComponent(0.14)
+                background.stroke = badgeTint.withAlphaComponent(0.26)
+                background.strokeWidth = 1
+                indicator.alphaValue = 1
+                iconBadge.fill = badgeTint
+                iconBadge.alphaValue = 1.0
+                titleLabel.textColor = Palette.text
                 titleLabel.font = Text.body(.semibold)
             } else if isHovered {
                 background.fill = Palette.hoverFill
-                iconView.contentTintColor = Palette.text
+                background.stroke = nil
+                background.strokeWidth = 0
+                indicator.alphaValue = 0
+                iconBadge.fill = badgeTint
+                iconBadge.alphaValue = 0.95
                 titleLabel.textColor = Palette.text
                 titleLabel.font = Text.body(.medium)
             } else {
                 background.fill = nil
-                iconView.contentTintColor = Palette.textSecondary
+                background.stroke = nil
+                background.strokeWidth = 0
+                indicator.alphaValue = 0
+                iconBadge.fill = badgeTint.withAlphaComponent(0.86)
+                iconBadge.alphaValue = 0.92
                 titleLabel.textColor = Palette.text
                 titleLabel.font = Text.body(.medium)
             }
@@ -884,12 +983,65 @@ enum UIStyle {
         return container
     }
 
-    /// 标签 + 数值（滑杆/步进器右侧的读数）
-    static func valueLabel(_ text: String = "", width: CGFloat = 46) -> NSTextField {
-        let l = label(text, font: Text.monoDigit(11.5, weight: .medium), color: Palette.textSecondary)
-        l.alignment = .right
+    /// 标签 + 数值（滑杆/步进器右侧的等宽胶囊读数）
+    static func valueLabel(_ text: String = "", width: CGFloat = 54) -> NSTextField {
+        let l = PillValueField(labelWithString: text)
+        l.font = Text.monoDigit(11.5, weight: .semibold)
+        l.textColor = Palette.text
+        l.alignment = .center
+        l.translatesAutoresizingMaskIntoConstraints = false
         l.widthAnchor.constraint(equalToConstant: width).isActive = true
+        l.heightAnchor.constraint(equalToConstant: 22).isActive = true
         return l
+    }
+
+    /// 带柔和胶囊底色的等宽数值读数标签（外观热切换自动重解析）
+    final class PillValueField: NSTextField {
+        private final class CenteredValueCell: NSTextFieldCell {
+            override func drawingRect(forBounds rect: NSRect) -> NSRect {
+                var r = super.drawingRect(forBounds: rect)
+                let size = cellSize(forBounds: rect)
+                let dy = floor((rect.height - size.height) / 2)
+                if dy > 0 { r.origin.y += dy; r.size.height -= dy }
+                return r
+            }
+        }
+
+        override class var cellClass: AnyClass? {
+            get { CenteredValueCell.self }
+            set {}
+        }
+
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            setup()
+        }
+        required init?(coder: NSCoder) { super.init(coder: coder); setup() }
+
+        private func setup() {
+            wantsLayer = true
+            isBezeled = false
+            drawsBackground = false
+            isEditable = false
+            isSelectable = false
+            syncLayer()
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            syncLayer()
+        }
+
+        func syncLayer() {
+            wantsLayer = true
+            layer?.cornerRadius = Metrics.radiusS
+            layer?.cornerCurve = .continuous
+            layer?.borderWidth = 0.75
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                layer?.backgroundColor = Palette.inset.cgColor
+                layer?.borderColor = Palette.hairline.cgColor
+            }
+        }
     }
 
     // MARK: - 7. 窗口 chrome
@@ -920,6 +1072,8 @@ enum UIStyle {
                     layered.syncLayer()
                 } else if let button = v as? LayerBackedButton {
                     button.syncLayer()
+                } else if let pill = v as? PillValueField {
+                    pill.syncLayer()
                 }
                 v.needsDisplay = true
                 v.subviews.forEach(kick)
