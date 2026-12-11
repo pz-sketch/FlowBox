@@ -540,5 +540,32 @@ do {
             "volume root still has a parent")
 }
 
+// SelectionGeometry.pixelCrop: 整像素裁切 + Retina DPI 元数据
+do {
+    let screenBounds = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let crop = SelectionGeometry.pixelCrop(
+        selection: CGRect(x: 100.25, y: 200.75, width: 50.3, height: 30.4),
+        bounds: screenBounds,
+        imageWidth: 3024,
+        imageHeight: 1964
+    )
+    check(crop != nil, "pixelCrop returns crop for valid Retina selection")
+    if let crop {
+        checkEq(crop.pixelRect, CGRect(x: 201, y: 402, width: 100, height: 60), "pixelCrop snaps fractional selection to integer pixels")
+        checkEq(crop.alignedOrigin, CGPoint(x: 100.5, y: 201.0), "pixelCrop alignedOrigin matches snapped pixel origin")
+        checkNear(crop.dpiWidth, 144.0, "pixelCrop 2x Retina DPI width is 144")
+        checkNear(crop.dpiHeight, 144.0, "pixelCrop 2x Retina DPI height is 144")
+    }
+    let clamped = SelectionGeometry.pixelCrop(
+        selection: CGRect(x: -5, y: 99.9, width: 200, height: 5),
+        bounds: CGRect(x: 0, y: 0, width: 100, height: 100),
+        imageWidth: 200,
+        imageHeight: 200
+    )
+    checkEq(clamped?.pixelRect, CGRect(x: 0, y: 199, width: 200, height: 1), "pixelCrop clamps to image bounds and >= 1px")
+    check(SelectionGeometry.pixelCrop(selection: .zero, bounds: screenBounds, imageWidth: 3024, imageHeight: 1964) == nil,
+          "pixelCrop returns nil for empty selection")
+}
+
 print("\n=== Result: \(passed) passed, \(failed) failed ===")
 if failed>0 { exit(1) }

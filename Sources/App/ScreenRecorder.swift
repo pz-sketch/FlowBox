@@ -623,7 +623,7 @@ final class ScreenRecorder: NSObject {
             if let url = outputURL { try? FileManager.default.removeItem(at: url) }
             cleanup()
             FlowLog.recording.info("录制已取消")
-            ToastWindow.show(text: L10n.tr("已取消录制", "Recording Cancelled"), at: panelCenter())
+            ToastWindow.show(text: L10n.tr("已取消录制", "Recording Cancelled"), symbol: "xmark.circle.fill", tint: .white, at: panelCenter())
             return
         }
         videoInput?.markAsFinished()
@@ -933,14 +933,15 @@ private final class HUDPillButton: UIStyle.LayerBackedButton {
 
 private final class RecordingControlPanel: NSPanel {
     private weak var recorder: ScreenRecorder?
-    private let timeLabel = NSTextField(labelWithString: L10n.tr("● 录制中 00:00", "● Recording 00:00"))
+    private let recordDot = NSView()
+    private let timeLabel = NSTextField(labelWithString: L10n.tr("录制中 00:00", "Recording 00:00"))
     private var dotOn = true
     private var blinkTimer: Timer?
     private var actionButtons: [NSButton] = []
 
     init(recorder: ScreenRecorder) {
         self.recorder = recorder
-        let w: CGFloat = 300, h: CGFloat = 40
+        let w: CGFloat = 312, h: CGFloat = 40
         let screenFrame = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let origin = NSPoint(x: screenFrame.midX - w / 2, y: screenFrame.maxY - h - 24)
         super.init(contentRect: NSRect(origin: origin, size: NSSize(width: w, height: h)),
@@ -956,38 +957,47 @@ private final class RecordingControlPanel: NSPanel {
         let container = NSView(frame: NSRect(x: 0, y: 0, width: w, height: h))
         container.wantsLayer = true
         container.layer?.backgroundColor = UIStyle.Palette.HUD.panel.cgColor
-        container.layer?.cornerRadius = UIStyle.Metrics.hudRadius
+        container.layer?.cornerRadius = h / 2
         container.layer?.cornerCurve = .continuous
         container.layer?.borderColor = UIStyle.Palette.HUD.panelBorder.cgColor
         container.layer?.borderWidth = 1
         contentView = container
 
-        timeLabel.font = UIStyle.Text.hudMono(13, weight: .semibold)
+        // 独立呼吸红点，避免整个计时文案跟着闪烁晃眼
+        recordDot.frame = NSRect(x: 16, y: (h - 8) / 2, width: 8, height: 8)
+        recordDot.wantsLayer = true
+        recordDot.layer?.backgroundColor = NSColor.systemRed.cgColor
+        recordDot.layer?.cornerRadius = 4
+        container.addSubview(recordDot)
+
+        timeLabel.font = UIStyle.Text.hudMono(12.5, weight: .semibold)
         timeLabel.textColor = UIStyle.Palette.HUD.text
         timeLabel.alignment = .left
-        timeLabel.frame = NSRect(x: 14, y: 11, width: 140, height: 18)
+        timeLabel.frame = NSRect(x: 31, y: 11, width: 122, height: 18)
         container.addSubview(timeLabel)
 
-        let sep = NSView(frame: NSRect(x: 154, y: 6, width: 1, height: 28))
+        let sep = NSView(frame: NSRect(x: 158, y: 9, width: 1, height: 22))
         sep.wantsLayer = true
         sep.layer?.backgroundColor = UIStyle.Palette.HUD.separator.cgColor
         container.addSubview(sep)
 
-        func pill(_ title: String, systemImage: String, bg: NSColor, fg: NSColor, action: Selector) -> HUDPillButton {
+        func pill(_ title: String, systemImage: String, bg: NSColor, hoverBg: NSColor, fg: NSColor, action: Selector) -> HUDPillButton {
             let b = HUDPillButton()
             b.bezelStyle = .inline
             b.isBordered = false
             b.normalFill = bg
-            b.hoverFill = bg.blended(withFraction: 0.18, of: .white) ?? bg
+            b.hoverFill = hoverBg
             b.fill = bg
-            b.radius = UIStyle.Metrics.hudRadiusS
+            b.radius = 13
             if let img = NSImage(systemSymbolName: systemImage, accessibilityDescription: nil) {
                 img.isTemplate = true
                 b.image = img
+                b.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
                 b.imagePosition = .imageLeading
+                b.imageHugsTitle = true
             }
             b.attributedTitle = NSAttributedString(string: title, attributes: [
-                .foregroundColor: fg, .font: UIStyle.Text.hudText(12),
+                .foregroundColor: fg, .font: UIStyle.Text.hudText(12, weight: .medium),
             ])
             b.contentTintColor = fg
             b.target = self
@@ -997,14 +1007,28 @@ private final class RecordingControlPanel: NSPanel {
             b.setAccessibilityHelp(title)
             return b
         }
-        let stop = pill(L10n.tr("停止", "Stop"), systemImage: "stop.fill", bg: NSColor.systemRed, fg: .white, action: #selector(doStop))
-        stop.frame = NSRect(x: 164, y: 6, width: 66, height: 28)
+        let stop = pill(
+            L10n.tr("停止", "Stop"),
+            systemImage: "stop.fill",
+            bg: NSColor.systemRed,
+            hoverBg: NSColor.systemRed.blended(withFraction: 0.16, of: .white) ?? .systemRed,
+            fg: .white,
+            action: #selector(doStop)
+        )
+        stop.frame = NSRect(x: 168, y: 7, width: 68, height: 26)
         container.addSubview(stop)
         actionButtons.append(stop)
 
-        let cancel = pill(L10n.tr("取消", "Cancel"), systemImage: "xmark", bg: UIStyle.Palette.HUD.text, fg: NSColor(white: 0.2, alpha: 1), action: #selector(doCancel))
-        cancel.frame = NSRect(x: 236, y: 6, width: 60, height: 28)
-        cancel.stroke = UIStyle.Palette.HUD.toolbarBorderOuter
+        let cancel = pill(
+            L10n.tr("取消", "Cancel"),
+            systemImage: "xmark",
+            bg: NSColor.white.withAlphaComponent(0.14),
+            hoverBg: NSColor.white.withAlphaComponent(0.24),
+            fg: UIStyle.Palette.HUD.text,
+            action: #selector(doCancel)
+        )
+        cancel.frame = NSRect(x: 242, y: 7, width: 62, height: 26)
+        cancel.stroke = UIStyle.Palette.HUD.panelBorder
         cancel.strokeWidth = 1
         container.addSubview(cancel)
         actionButtons.append(cancel)
@@ -1013,20 +1037,25 @@ private final class RecordingControlPanel: NSPanel {
         container.setAccessibilityElement(true)
         container.setAccessibilityLabel(L10n.tr("录屏控制条", "Recording controls"))
 
-        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: true) { [weak self] _ in
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.65, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.dotOn.toggle()
-            self.timeLabel.textColor = self.dotOn ? UIStyle.Palette.HUD.text : UIStyle.Palette.HUD.text.withAlphaComponent(0.5)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.28
+                self.recordDot.animator().alphaValue = self.dotOn ? 1.0 : 0.3
+            }
         }
         if let t = blinkTimer { RunLoop.main.add(t, forMode: .common) }
     }
 
     func updateTime(_ seconds: Int) {
         let m = seconds / 60, s = seconds % 60
-        timeLabel.stringValue = String(format: L10n.tr("● 录制中 %02d:%02d", "● Recording %02d:%02d"), m, s)
+        timeLabel.stringValue = String(format: L10n.tr("录制中 %02d:%02d", "Recording %02d:%02d"), m, s)
     }
 
     func showSaving() {
+        recordDot.alphaValue = 0.4
+        recordDot.layer?.backgroundColor = NSColor.systemOrange.cgColor
         timeLabel.stringValue = L10n.tr("正在保存…", "Saving…")
         timeLabel.setAccessibilityLabel(L10n.tr("正在保存录屏", "Saving recording"))
         actionButtons.forEach { $0.isEnabled = false; $0.alphaValue = 0.5 }

@@ -30,6 +30,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     var smoothCheck: UIStyle.SwitchRow!
     var stepSlider: NSSlider!
     var stepField: NSTextField!
+    var stepStepper: NSStepper!
     var hiderCheck: UIStyle.SwitchRow!
     var shotRecorder: HotKeyRecorder!
     var shotHotKeyHint: NSTextField!
@@ -165,9 +166,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         divider.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(divider)
 
-        // ===== 侧栏：分类导航行（锚顶部）+ 版本号（锚底部）=====
+        // ===== 侧栏：品牌标识 + 分类导航行（锚顶部）+ 版本号（锚底部）=====
         // 行区与版本号之间不设贯穿视图：侧栏整体上下钉死时，
         // makeKey 布局会把窗口高度压到侧栏内容高度（实测 312pt 的布局循环）
+        let brandRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
+        let brandIcon = NSImageView()
+        brandIcon.image = NSApp.applicationIconImage
+        brandIcon.imageScaling = .scaleProportionallyUpOrDown
+        brandIcon.translatesAutoresizingMaskIntoConstraints = false
+        brandIcon.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        brandIcon.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        brandRow.addArrangedSubview(brandIcon)
+        brandRow.addArrangedSubview(UIStyle.label("FlowBox", font: UIStyle.Text.display(.semibold), color: UIStyle.Palette.text))
+        content.addSubview(brandRow)
+
         let sidebar = UIStyle.vStack(spacing: UIStyle.Metrics.sp2)
         sidebar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(sidebar)
@@ -257,12 +269,16 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             divider.topAnchor.constraint(equalTo: content.topAnchor),
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
 
-            // 侧栏行区从红绿灯安全距离下开始（只锚顶，版本号只锚底，中间不贯穿）
-            sidebar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp8),
-            sidebar.trailingAnchor.constraint(equalTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp8),
-            sidebar.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.titlebarClearance + UIStyle.Metrics.sp4),
+            // 侧栏品牌与行区从红绿灯安全距离下开始（只锚顶，版本号只锚底，中间不贯穿）
+            brandRow.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp14),
+            brandRow.trailingAnchor.constraint(lessThanOrEqualTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp12),
+            brandRow.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.titlebarClearance + UIStyle.Metrics.sp4),
 
-            versionPill.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: UIStyle.Metrics.sp2),
+            sidebar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp10),
+            sidebar.trailingAnchor.constraint(equalTo: sidebarMaterial.trailingAnchor, constant: -UIStyle.Metrics.sp10),
+            sidebar.topAnchor.constraint(equalTo: brandRow.bottomAnchor, constant: UIStyle.Metrics.sp14),
+
+            versionPill.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: UIStyle.Metrics.sp4),
             versionPill.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -UIStyle.Metrics.sp14),
 
             column.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
@@ -296,7 +312,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Reusable permission status card used by feature tabs.
-    /// The button routes through PermissionManager so every page opens the same system pane.
+    /// 已授权时收敛成紧凑单行状态条，减少视觉占位；未授权时展开说明并突出引导。
     func permissionStatusCard(
         name: String,
         purpose: String,
@@ -305,32 +321,45 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     ) -> NSBox {
         let inner = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
 
-        inner.addArrangedSubview(UIStyle.label(
-            L10n.tr("权限", "Permissions") + " · " + name,
-            font: UIStyle.Text.body(.semibold), color: UIStyle.Palette.text))
+        let topRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
+        let status = granted ? L10n.tr("已授权", "Granted") : L10n.tr("需要授权", "Required")
+        let titleLabel = UIStyle.label(
+            shortName(name),
+            font: UIStyle.Text.body(.semibold),
+            color: UIStyle.Palette.text
+        )
+        topRow.addArrangedSubview(titleLabel)
 
-        inner.addArrangedSubview(UIStyle.hint(purpose))
-
-        let row = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
-        let status = granted ? L10n.tr("已授权", "Granted") : L10n.tr("需要授权", "Authorization required")
         let pill = UIStyle.statusPill(
             status,
             color: granted ? UIStyle.Palette.success : UIStyle.Palette.warning,
-            background: granted ? UIStyle.Palette.successSoft : UIStyle.Palette.warningSoft)
+            background: granted ? UIStyle.Palette.successSoft : UIStyle.Palette.warningSoft
+        )
         pill.setAccessibilityElement(true)
         pill.setAccessibilityLabel(L10n.tr("权限状态", "Permission status"))
         pill.setAccessibilityValue(status)
-        row.addArrangedSubview(pill)
-        row.addArrangedSubview(UIStyle.spacer())
+        topRow.addArrangedSubview(pill)
+        topRow.addArrangedSubview(UIStyle.spacer())
 
-        let button = UIStyle.secondaryButton(L10n.tr("打开「" + shortName(name) + "」设置", "Open " + shortName(name) + " settings"), target: self, action: #selector(openPermissionSettings(_:)))
+        let btnTitle = granted
+            ? L10n.tr("系统设置", "System Settings")
+            : L10n.tr("前往授权", "Grant Access")
+        let button = granted
+            ? UIStyle.secondaryButton(btnTitle, target: self, action: #selector(openPermissionSettings(_:)))
+            : UIStyle.primaryButton(btnTitle, target: self, action: #selector(openPermissionSettings(_:)))
         button.identifier = NSUserInterfaceItemIdentifier(settingsKey)
         button.setAccessibilityLabel(L10n.tr("打开系统设置中的" + name, "Open " + name + " in System Settings"))
         button.setAccessibilityHelp(purpose)
-        row.addArrangedSubview(button)
-        inner.addArrangedSubview(row)
-        UIStyle.fillWidth(row, in: inner)
-        return cardBox(containing: inner)
+        topRow.addArrangedSubview(button)
+        inner.addArrangedSubview(topRow)
+        UIStyle.fillWidth(topRow, in: inner)
+
+        if !granted {
+            let hint = UIStyle.hint(purpose)
+            inner.addArrangedSubview(hint)
+            UIStyle.fillWidth(hint, in: inner)
+        }
+        return UIStyle.card(inner, padding: granted ? UIStyle.Metrics.sp12 : UIStyle.Metrics.cardPadding)
     }
 
     /// 权限名在卡片标题里带了中英对照（如「屏幕录制 / Screen Recording」），按钮上只用中文短名
@@ -351,21 +380,21 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// 录屏相关的多项权限：一行一个权限（名称 + 状态 + 对应设置入口），
-    /// 避免出现三个都叫「设置」、分不清对应哪个权限的按钮。
+    /// 录屏相关的多项权限：一行一个权限（名称 + 状态 + 对应设置入口），行间细线分组。
     func permissionSummaryCard(_ items: [(name: String, granted: Bool, settingsKey: String)]) -> NSBox {
-        let inner = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
+        let inner = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
 
         inner.addArrangedSubview(UIStyle.label(
-            L10n.tr("录屏权限", "Recording permissions"),
-            font: UIStyle.Text.body(.semibold), color: UIStyle.Palette.text))
+            L10n.tr("所需权限", "Required Permissions"),
+            font: UIStyle.Text.caption(.semibold), color: UIStyle.Palette.textSecondary))
 
-        for item in items {
+        for (idx, item) in items.enumerated() {
             let row = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
 
-            row.addArrangedSubview(UIStyle.label(item.name, font: UIStyle.Text.body(), color: UIStyle.Palette.text))
+            let nameLabel = UIStyle.label(item.name, font: UIStyle.Text.body(.medium), color: UIStyle.Palette.text)
+            row.addArrangedSubview(nameLabel)
 
-            let status = item.granted ? L10n.tr("已授权", "Granted") : L10n.tr("需要授权", "Authorization required")
+            let status = item.granted ? L10n.tr("已授权", "Granted") : L10n.tr("需要授权", "Required")
             let pill = UIStyle.statusPill(
                 status,
                 color: item.granted ? UIStyle.Palette.success : UIStyle.Palette.warning,
@@ -385,8 +414,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
             inner.addArrangedSubview(row)
             UIStyle.fillWidth(row, in: inner)
+
+            if idx < items.count - 1 {
+                let sep = UIStyle.hairline()
+                inner.addArrangedSubview(sep)
+                UIStyle.fillWidth(sep, in: inner)
+            }
         }
-        return cardBox(containing: inner)
+        return UIStyle.card(inner, padding: UIStyle.Metrics.sp14)
     }
 
     func cardBox(containing inner: NSView) -> NSBox {
@@ -494,6 +529,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let on = smoothCheck.state == .on
         stepSlider.isEnabled = on
         stepField.isEnabled = on
+        stepStepper?.isEnabled = on
     }
 
     func reloadTemplates() {
@@ -502,11 +538,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             let row = makeTemplateRow(index: index, item: item)
             row.translatesAutoresizingMaskIntoConstraints = false
             listStack.addArrangedSubview(row)
-            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 24).isActive = true
+            UIStyle.fillWidth(row, in: listStack, inset: UIStyle.Metrics.sp16)
+            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
             if index < config.newFiles.count - 1 {
                 let sep = UIStyle.hairline()
                 listStack.addArrangedSubview(sep)
-                UIStyle.fillWidth(sep, in: listStack, inset: UIStyle.Metrics.sp8)
+                UIStyle.fillWidth(sep, in: listStack, inset: UIStyle.Metrics.sp16)
             }
         }
         if config.newFiles.isEmpty {
@@ -772,85 +809,103 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let item = config.newFiles[index]
 
         let sheetWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 420, height: 380),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 400),
             styleMask: [.titled],
             backing: .buffered,
             defer: false
         )
         sheetWindow.title = L10n.tr("编辑模板", "Edit Template")
+        sheetWindow.backgroundColor = UIStyle.Palette.window
 
         let content = NSView(frame: sheetWindow.contentView!.bounds)
         content.autoresizingMask = [.width, .height]
         sheetWindow.contentView = content
+        UIStyle.attachAppearanceKick(to: content)
 
-        let stack = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
+        let stack = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
         content.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp16),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -UIStyle.Metrics.sp16),
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.sp14),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -UIStyle.Metrics.sp12),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.sp20),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -UIStyle.Metrics.sp20),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.sp18),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -UIStyle.Metrics.sp16),
         ])
 
-        let nameLabel = UIStyle.label(L10n.tr("名称(菜单里显示)", "Name (shown in menu)"),
-                                      font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
+        let sheetHeader = UIStyle.sectionHeader(
+            title: L10n.tr("编辑模板", "Edit Template"),
+            subtitle: L10n.tr("设置右键「新建文件」的菜单名、文件名与初始内容", "Configure menu label, filename, and starter content"),
+            symbol: "square.and.pencil"
+        )
+        stack.addArrangedSubview(sheetHeader)
+        UIStyle.fillWidth(sheetHeader, in: stack)
+
+        let nameLabel = UIStyle.label(L10n.tr("名称（菜单里显示）", "Name (shown in menu)"),
+                                      font: UIStyle.Text.caption(.medium), color: UIStyle.Palette.textSecondary)
         sheetNameField = NSTextField()
         sheetNameField.stringValue = item.name
-        sheetNameField.placeholderString = L10n.tr("如:Markdown 文档", "e.g. Markdown")
+        sheetNameField.placeholderString = L10n.tr("如：Markdown 文档", "e.g. Markdown")
+        sheetNameField.font = UIStyle.Text.body()
         stack.addArrangedSubview(nameLabel)
         stack.addArrangedSubview(sheetNameField)
-        sheetNameField.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        UIStyle.fillWidth(sheetNameField, in: stack)
 
-        let fileLabel = UIStyle.label(L10n.tr("文件名(重名自动加序号)", "File name (auto-numbered on collision)"),
-                                      font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
+        let fileLabel = UIStyle.label(L10n.tr("文件名（重名自动加序号）", "File name (auto-numbered on collision)"),
+                                      font: UIStyle.Text.caption(.medium), color: UIStyle.Palette.textSecondary)
         sheetFileField = NSTextField()
         sheetFileField.stringValue = item.filename
-        sheetFileField.placeholderString = L10n.tr("如:新建文档.md", "e.g. Document.md")
+        sheetFileField.placeholderString = L10n.tr("如：新建文档.md", "e.g. Document.md")
+        sheetFileField.font = UIStyle.Text.mono(12)
         stack.addArrangedSubview(fileLabel)
         stack.addArrangedSubview(sheetFileField)
-        sheetFileField.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        UIStyle.fillWidth(sheetFileField, in: stack)
 
-        let contentLabel = NSTextField(
-            labelWithString: item.isBase64
-                ? L10n.tr("模板内容(二进制 Base64,一般无需修改)", "Template content (binary Base64, usually leave as-is)")
-                : L10n.tr("模板内容(文件初始内容)", "Template content (initial file content)")
+        let contentLabel = UIStyle.hint(
+            item.isBase64
+                ? L10n.tr("模板内容（二进制 Base64，一般无需修改）", "Template content (binary Base64, usually leave as-is)")
+                : L10n.tr("模板内容（文件初始内容）", "Template content (initial file content)"),
+            color: UIStyle.Palette.textSecondary,
+            font: UIStyle.Text.caption(.medium)
         )
-        contentLabel.font = UIStyle.Text.caption()
-        contentLabel.textColor = UIStyle.Palette.textSecondary
-        contentLabel.lineBreakMode = .byWordWrapping
-        contentLabel.maximumNumberOfLines = 2
         stack.addArrangedSubview(contentLabel)
+        UIStyle.fillWidth(contentLabel, in: stack)
+
+        let textFrame = UIStyle.LayerBackedView()
+        textFrame.fill = .textBackgroundColor
+        textFrame.stroke = UIStyle.Palette.controlBorder
+        textFrame.strokeWidth = 1
+        textFrame.radius = UIStyle.Metrics.radiusM
+        textFrame.translatesAutoresizingMaskIntoConstraints = false
 
         let textScroll = NSScrollView()
         textScroll.hasVerticalScroller = true
         textScroll.borderType = .noBorder
-        textScroll.drawsBackground = true
-        textScroll.backgroundColor = .textBackgroundColor
-        textScroll.wantsLayer = true
-        textScroll.layer?.cornerRadius = UIStyle.Metrics.radiusM
-        textScroll.layer?.borderWidth = 1
-        textScroll.layer?.borderColor = UIStyle.Palette.controlBorder.cgColor
-        textScroll.layer?.masksToBounds = true
+        textScroll.drawsBackground = false
         textScroll.translatesAutoresizingMaskIntoConstraints = false
+        textFrame.addSubview(textScroll)
         NSLayoutConstraint.activate([
-            textScroll.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            textScroll.heightAnchor.constraint(equalToConstant: 150),
+            textScroll.leadingAnchor.constraint(equalTo: textFrame.leadingAnchor, constant: 2),
+            textScroll.trailingAnchor.constraint(equalTo: textFrame.trailingAnchor, constant: -2),
+            textScroll.topAnchor.constraint(equalTo: textFrame.topAnchor, constant: 2),
+            textScroll.bottomAnchor.constraint(equalTo: textFrame.bottomAnchor, constant: -2),
+            textFrame.heightAnchor.constraint(greaterThanOrEqualToConstant: 130),
         ])
-        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 380, height: 150))
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 416, height: 130))
         textView.autoresizingMask = [.width]
         textView.isRichText = false
         textView.font = UIStyle.Text.mono(12)
+        textView.textColor = UIStyle.Palette.text
         textView.textContainerInset = NSSize(width: UIStyle.Metrics.sp6, height: UIStyle.Metrics.sp6)
         textView.drawsBackground = false
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.string = item.content
-        textView.autoresizingMask = [.width]
         textScroll.documentView = textView
         sheetTextView = textView
-        stack.addArrangedSubview(textScroll)
+        stack.addArrangedSubview(textFrame)
+        UIStyle.fillWidth(textFrame, in: stack)
 
-        let buttons = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
+        let buttons = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
+        buttons.addArrangedSubview(UIStyle.spacer())
         let cancel = UIStyle.secondaryButton(L10n.tr("取消", "Cancel"), target: self, action: #selector(sheetCancel))
         cancel.keyEquivalent = "\u{1b}"
         let ok = UIStyle.primaryButton(L10n.tr("保存", "Save"), target: self, action: #selector(sheetSave))
@@ -858,6 +913,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         buttons.addArrangedSubview(cancel)
         buttons.addArrangedSubview(ok)
         stack.addArrangedSubview(buttons)
+        UIStyle.fillWidth(buttons, in: stack)
 
         sheet = sheetWindow
         window.beginSheet(sheetWindow)
@@ -896,7 +952,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         recCameraCircleCheck.state = rc.cameraIsCircle ? .on : .off
         recCameraMirrorCheck.state = rc.cameraMirrored ? .on : .off
         recCameraWidthSlider.doubleValue = rc.cameraWidth
-        recCameraWidthLabel.stringValue = "\(Int(rc.cameraWidth))"
+        recCameraWidthLabel.stringValue = "\(Int(rc.cameraWidth)) px"
         updateCameraControlsEnabled()
     }
 
@@ -997,7 +1053,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         save()
     }
     @objc func cameraWidthChanged(_ sender: NSSlider) {
-        recCameraWidthLabel.stringValue = "\(Int(sender.doubleValue))"
+        recCameraWidthLabel.stringValue = "\(Int(sender.doubleValue)) px"
         config.recording.cameraWidth = sender.doubleValue
         save()
     }

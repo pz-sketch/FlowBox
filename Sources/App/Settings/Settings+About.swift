@@ -7,19 +7,27 @@ extension SettingsWindowController {
         let stack = UIStyle.makeTab(tabView, identifier: "about", label: L10n.tr("关于", "About"), spacing: UIStyle.Metrics.sp16)
 
         // ========== 品牌区 ==========
-        let hero = UIStyle.hStack(spacing: UIStyle.Metrics.sp14)
+        let hero = UIStyle.hStack(spacing: UIStyle.Metrics.sp16)
+
+        // 外层承影、内层裁圆角，避免 masksToBounds=true 裁掉阴影
+        let iconShadowBox = NSView()
+        iconShadowBox.wantsLayer = true
+        iconShadowBox.layer?.masksToBounds = false
+        iconShadowBox.layer?.shadowColor = NSColor.black.cgColor
+        iconShadowBox.layer?.shadowOpacity = 0.16
+        iconShadowBox.layer?.shadowRadius = 10
+        iconShadowBox.layer?.shadowOffset = NSSize(width: 0, height: -3)
+        iconShadowBox.translatesAutoresizingMaskIntoConstraints = false
+        iconShadowBox.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        iconShadowBox.heightAnchor.constraint(equalToConstant: 60).isActive = true
 
         let iconBox = NSView()
         iconBox.wantsLayer = true
         iconBox.layer?.cornerRadius = UIStyle.Metrics.radiusL
+        iconBox.layer?.cornerCurve = .continuous
         iconBox.layer?.masksToBounds = true
-        iconBox.layer?.shadowColor = NSColor.black.cgColor
-        iconBox.layer?.shadowOpacity = 0.08
-        iconBox.layer?.shadowRadius = 12
-        iconBox.layer?.shadowOffset = NSSize(width: 0, height: 4)
         iconBox.translatesAutoresizingMaskIntoConstraints = false
-        iconBox.widthAnchor.constraint(equalToConstant: 56).isActive = true
-        iconBox.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        iconShadowBox.addSubview(iconBox)
 
         let iconView = NSImageView()
         if let appIcon = NSApp.applicationIconImage {
@@ -33,53 +41,60 @@ extension SettingsWindowController {
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconBox.addSubview(iconView)
         NSLayoutConstraint.activate([
-            iconView.leadingAnchor.constraint(equalTo: iconBox.leadingAnchor, constant: UIStyle.Metrics.sp6),
-            iconView.trailingAnchor.constraint(equalTo: iconBox.trailingAnchor, constant: -UIStyle.Metrics.sp6),
-            iconView.topAnchor.constraint(equalTo: iconBox.topAnchor, constant: UIStyle.Metrics.sp6),
-            iconView.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor, constant: -UIStyle.Metrics.sp6),
+            iconBox.leadingAnchor.constraint(equalTo: iconShadowBox.leadingAnchor),
+            iconBox.trailingAnchor.constraint(equalTo: iconShadowBox.trailingAnchor),
+            iconBox.topAnchor.constraint(equalTo: iconShadowBox.topAnchor),
+            iconBox.bottomAnchor.constraint(equalTo: iconShadowBox.bottomAnchor),
+            iconView.leadingAnchor.constraint(equalTo: iconBox.leadingAnchor, constant: 2),
+            iconView.trailingAnchor.constraint(equalTo: iconBox.trailingAnchor, constant: -2),
+            iconView.topAnchor.constraint(equalTo: iconBox.topAnchor, constant: 2),
+            iconView.bottomAnchor.constraint(equalTo: iconBox.bottomAnchor, constant: -2),
         ])
-        hero.addArrangedSubview(iconBox)
+        hero.addArrangedSubview(iconShadowBox)
 
-        let titleStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp4 - 1)
-        titleStack.addArrangedSubview(UIStyle.label("FlowBox", font: UIStyle.Text.hero(), color: UIStyle.Palette.text))
-        titleStack.addArrangedSubview(UIStyle.label(
-            L10n.tr("极简工具箱 — 轻量 · 高效 · 不打扰", "FlowBox — Lightweight · Efficient · Unobtrusive"),
-            font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary))
+        let titleStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp4)
+        let nameRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
+        nameRow.addArrangedSubview(UIStyle.label("FlowBox", font: UIStyle.Text.hero(.bold), color: UIStyle.Palette.text))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        nameRow.addArrangedSubview(UIStyle.badge("v\(version)"))
+        titleStack.addArrangedSubview(nameRow)
         titleStack.addArrangedSubview(UIStyle.label(
-            L10n.tr("版本", "Version") + " \(version)  ·  net.ai2048.flowbox",
-            font: UIStyle.Text.mono(10), color: UIStyle.Palette.textTertiary))
+            L10n.tr("极简 macOS 工具箱 — 轻量 · 高效 · 不打扰", "Minimal macOS Toolbox — Lightweight · Efficient · Unobtrusive"),
+            font: UIStyle.Text.body(), color: UIStyle.Palette.textSecondary))
+        titleStack.addArrangedSubview(UIStyle.label(
+            "net.ai2048.flowbox",
+            font: UIStyle.Text.mono(10.5), color: UIStyle.Palette.textTertiary))
         hero.addArrangedSubview(titleStack)
         hero.addArrangedSubview(UIStyle.spacer())
-        stack.addArrangedSubview(hero)
-        UIStyle.fillWidth(hero, in: stack)
+        let heroCard = cardBox(containing: hero)
+        stack.addArrangedSubview(heroCard)
+        UIStyle.fillWidth(heroCard, in: stack)
 
         // ========== 界面语言 ==========
-        stack.addArrangedSubview(sectionHeader(
-            L10n.tr("界面语言", "Language"),
-            subtitle: L10n.tr("切换后重启生效", "Restart to apply after switching"),
-            symbol: "globe"
-        ))
         let langRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp12)
-        let langIcon = NSImageView(image: NSImage(systemSymbolName: "globe", accessibilityDescription: nil) ?? NSImage())
-        langIcon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
-        langIcon.contentTintColor = UIStyle.Palette.accent
-        langRow.addArrangedSubview(langIcon)
-        langRow.addArrangedSubview(UIStyle.label(
+        langRow.addArrangedSubview(UIStyle.iconChip(symbol: "globe", size: 28, tint: UIStyle.Palette.accent, pointSize: 13))
+        let langTextStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp2)
+        langTextStack.addArrangedSubview(UIStyle.label(
             L10n.tr("界面语言", "Language"),
-            font: UIStyle.Text.title(), color: UIStyle.Palette.text))
-        let langPop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 220, height: 26), pullsDown: false)
+            font: UIStyle.Text.body(.semibold), color: UIStyle.Palette.text))
+        langTextStack.addArrangedSubview(UIStyle.label(
+            L10n.tr("切换后重启应用即可生效", "Restart FlowBox to apply language changes"),
+            font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary))
+        langRow.addArrangedSubview(langTextStack)
+        langRow.addArrangedSubview(UIStyle.spacer())
+
+        let langPop = NSPopUpButton(frame: .zero, pullsDown: false)
+        langPop.translatesAutoresizingMaskIntoConstraints = false
         langPop.addItems(withTitles: [L10n.tr("跟随系统", "Follow System"), "中文", "English"])
         let current = AppConfig.load().language
         if current == "en" { langPop.selectItem(at: 2) } else if current == "zh" { langPop.selectItem(at: 1) } else { langPop.selectItem(at: 0) }
         langPop.target = self
         langPop.action = #selector(languageChanged(_:))
-        langPop.controlSize = .regular
-        langPop.font = UIStyle.Text.title()
+        langPop.controlSize = .small
+        langPop.font = UIStyle.Text.body()
+        langPop.widthAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
         langRow.addArrangedSubview(langPop)
-        langRow.addArrangedSubview(UIStyle.label(
-            L10n.tr("重启后生效", "Restart to apply"),
-            font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary))
+
         let langCard = cardBox(containing: langRow)
         stack.addArrangedSubview(langCard)
         UIStyle.fillWidth(langCard, in: stack)
@@ -87,30 +102,41 @@ extension SettingsWindowController {
         // ========== 功能一览 ==========
         stack.addArrangedSubview(sectionHeader(
             L10n.tr("功能一览", "Features"),
-            subtitle: L10n.tr("为 Finder 与创作流程做小而美的增强", "Small, beautiful enhancements for Finder & creation"),
-            symbol: "star.circle"
+            subtitle: L10n.tr("为 Finder 与日常创作流程做小而美的增强", "Small, refined enhancements for Finder and daily workflows"),
+            symbol: "sparkles"
         ))
-        let featInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
-        let features: [(String, String)] = [
-            ("list.bullet.indent", L10n.tr("右键增强 — 复制路径 / 终端打开 / 新建文件模板", "Finder tweak — Copy path / Open in Terminal / New file from template")),
-            ("computermouse", L10n.tr("鼠标增强 — 外接鼠标滚轮反向 / 平滑惯性滚动", "Mouse — Reverse wheel / Smooth inertial scrolling")),
-            ("camera.viewfinder", L10n.tr("框选截图 — 画笔 / 马赛克 / 文字 / 形状 / 复制保存", "Screenshot — Pen / Mosaic / Text / Shapes / Copy & Save")),
-            ("video.badge.waveform", L10n.tr("全屏录屏 — 系统声音 / 麦克风 / 摄像头画中画", "Recording — System audio / Mic / Camera PiP")),
-            ("shield.lefthalf.filled", L10n.tr("去隔离 — 拖入 .app/.dmg/.pkg 一键清理 quarantine", "De-Quarantine — Drop .app/.dmg/.pkg to strip quarantine")),
-            ("menubar.rectangle", L10n.tr("菜单栏收纳 — 刘海/空间不足时收纳右侧图标", "Menu Bar — Collapse overflow icons behind notch")),
+        let featInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
+        let features: [(String, String, String)] = [
+            ("list.bullet.indent", L10n.tr("右键增强", "Finder Menu"), L10n.tr("复制路径 · 终端打开 · 返回上级 · 新建文件模板", "Copy path · Open in Terminal · Enclosing folder · File templates")),
+            ("computermouse", L10n.tr("鼠标增强", "Mouse"), L10n.tr("外接鼠标滚轮反向 · 平滑惯性滚动", "Reverse wheel · Smooth inertial scrolling")),
+            ("camera.viewfinder", L10n.tr("框选截图", "Screenshot"), L10n.tr("画笔 · 形状 · 马赛克 · 文字 · 本地 OCR 识别", "Pen · Shapes · Mosaic · Text · On-device OCR")),
+            ("video.badge.waveform", L10n.tr("全屏录屏", "Recording"), L10n.tr("系统声音 · 麦克风 · 摄像头画中画 · 转 GIF", "System audio · Mic · Camera PiP · Export GIF")),
+            ("person.crop.circle.badge.checkmark", L10n.tr("人脸看守", "Presence Watch"), L10n.tr("本地离线检测，离开或陌生人靠近自动锁屏", "On-device detection; auto-locks when away")),
+            ("shield.lefthalf.filled", L10n.tr("去除隔离", "De-Quarantine"), L10n.tr("拖入 .app / .dmg / .pkg 一键清理 quarantine", "Drop .app / .dmg / .pkg to clear quarantine")),
+            ("menubar.rectangle", L10n.tr("菜单栏收纳", "Menu Bar"), L10n.tr("收纳被刘海或空间挤掉的菜单栏图标", "Collapse overflow icons behind the notch")),
         ]
-        for (sym, text) in features {
-            let row = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
+        for (idx, item) in features.enumerated() {
+            let (sym, name, desc) = item
+            let row = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
             let iv = NSImageView(image: NSImage(systemSymbolName: sym, accessibilityDescription: nil) ?? NSImage())
-            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
+            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .medium)
             iv.contentTintColor = UIStyle.Palette.accent
             iv.translatesAutoresizingMaskIntoConstraints = false
-            iv.widthAnchor.constraint(equalToConstant: 14).isActive = true
+            iv.widthAnchor.constraint(equalToConstant: 16).isActive = true
             row.addArrangedSubview(iv)
-            let lb = UIStyle.label(text, font: UIStyle.Text.caption(), color: UIStyle.Palette.text)
-            lb.lineBreakMode = .byWordWrapping
-            row.addArrangedSubview(lb)
+            let nameLabel = UIStyle.label(name, font: UIStyle.Text.body(.medium), color: UIStyle.Palette.text)
+            nameLabel.widthAnchor.constraint(equalToConstant: 86).isActive = true
+            row.addArrangedSubview(nameLabel)
+            let descLabel = UIStyle.label(desc, font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
+            descLabel.lineBreakMode = .byTruncatingTail
+            row.addArrangedSubview(descLabel)
             featInner.addArrangedSubview(row)
+            UIStyle.fillWidth(row, in: featInner)
+            if idx < features.count - 1 {
+                let sep = UIStyle.hairline()
+                featInner.addArrangedSubview(sep)
+                UIStyle.fillWidth(sep, in: featInner)
+            }
         }
         let featCard = cardBox(containing: featInner)
         stack.addArrangedSubview(featCard)
@@ -118,9 +144,9 @@ extension SettingsWindowController {
 
         // ========== 链接与支持 ==========
         stack.addArrangedSubview(sectionHeader(
-            L10n.tr("链接与支持", "Links & Support"),
-            subtitle: L10n.tr("配置、反馈与开源", "Config, feedback & open source"),
-            symbol: "link.circle"
+            L10n.tr("数据与支持", "Data & Support"),
+            subtitle: L10n.tr("快速访问配置、日志与诊断信息", "Quick access to config, logs, and diagnostics"),
+            symbol: "folder.badge.gearshape"
         ))
         let linkInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
         let btnRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
@@ -134,8 +160,10 @@ extension SettingsWindowController {
             L10n.tr("复制版本信息", "Copy Version"), symbol: "doc.on.doc",
             target: self, action: #selector(copyVersionInfo)))
         linkInner.addArrangedSubview(btnRow)
-        linkInner.addArrangedSubview(UIStyle.hint(
-            L10n.tr("配置文件位于 ~/Library/Application Support/FlowBox/  ·  日志在 /tmp/flowbox-*.log", "Config in ~/Library/Application Support/FlowBox/  ·  Logs in /tmp/flowbox-*.log")))
+        let pathHint = UIStyle.hint(
+            L10n.tr("配置文件位于 ~/Library/Application Support/FlowBox/  ·  日志在 /tmp/flowbox-*.log", "Config in ~/Library/Application Support/FlowBox/  ·  Logs in /tmp/flowbox-*.log"))
+        linkInner.addArrangedSubview(pathHint)
+        UIStyle.fillWidth(pathHint, in: linkInner)
         let linkCard = cardBox(containing: linkInner)
         stack.addArrangedSubview(linkCard)
         UIStyle.fillWidth(linkCard, in: stack)

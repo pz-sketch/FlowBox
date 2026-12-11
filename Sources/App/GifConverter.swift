@@ -230,46 +230,75 @@ final class GifConvertPanel: NSObject, NSWindowDelegate {
 
     private func build() {
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 220),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 340),
+            styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         win.title = L10n.tr("录屏转 GIF", "Recording → GIF")
-        win.backgroundColor = UIStyle.Palette.window
-        win.isReleasedWhenClosed = false
+        UIStyle.applyWindowChrome(win, subtitle: L10n.tr("输出到视频同目录", "Saved next to source video"))
         win.delegate = self
         window = win
 
-        let root = UIStyle.vStack(spacing: UIStyle.Metrics.sp12)
-        win.contentView?.addSubview(root)
+        guard let content = win.contentView else { return }
+        UIStyle.attachAppearanceKick(to: content)
+
+        let root = UIStyle.vStack(spacing: UIStyle.Metrics.sp14)
+        content.addSubview(root)
         NSLayoutConstraint.activate([
-            root.topAnchor.constraint(equalTo: win.contentView!.topAnchor, constant: UIStyle.Metrics.sp20),
-            root.leadingAnchor.constraint(equalTo: win.contentView!.leadingAnchor, constant: UIStyle.Metrics.sp20),
-            root.trailingAnchor.constraint(equalTo: win.contentView!.trailingAnchor, constant: -UIStyle.Metrics.sp20),
-            root.bottomAnchor.constraint(lessThanOrEqualTo: win.contentView!.bottomAnchor, constant: -UIStyle.Metrics.sp16),
+            root.topAnchor.constraint(equalTo: content.topAnchor, constant: UIStyle.Metrics.titlebarClearance),
+            root.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: UIStyle.Metrics.windowPadding),
+            root.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -UIStyle.Metrics.windowPadding),
+            root.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -UIStyle.Metrics.sp16),
         ])
 
-        fileLabel = UIStyle.label("—", font: UIStyle.Text.title(), color: UIStyle.Palette.text)
+        let header = UIStyle.sectionHeader(
+            title: L10n.tr("录屏转 GIF", "Recording → GIF"),
+            subtitle: L10n.tr("调整帧率与最大宽度，输出高兼容循环 GIF", "Adjust frame rate and max width to export a looping GIF"),
+            symbol: "film"
+        )
+        root.addArrangedSubview(header)
+        UIStyle.fillWidth(header, in: root)
+
+        // 源文件信息卡片
+        let fileInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp4)
+        fileLabel = UIStyle.label("—", font: UIStyle.Text.body(.semibold), color: UIStyle.Palette.text)
         fileLabel.lineBreakMode = .byTruncatingMiddle
         fileLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        root.addArrangedSubview(fileLabel)
-        UIStyle.fillWidth(fileLabel, in: root)
+        fileInner.addArrangedSubview(fileLabel)
+        UIStyle.fillWidth(fileLabel, in: fileInner)
 
         infoLabel = UIStyle.label(L10n.tr("正在读取视频信息…", "Reading video info…"),
                                   font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
-        root.addArrangedSubview(infoLabel)
+        fileInner.addArrangedSubview(infoLabel)
+        UIStyle.fillWidth(infoLabel, in: fileInner)
+        let fileCard = UIStyle.card(fileInner, padding: UIStyle.Metrics.sp12)
+        root.addArrangedSubview(fileCard)
+        UIStyle.fillWidth(fileCard, in: root)
+
+        // 导出参数卡片
+        let optsInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
 
         fpsPopup = NSPopUpButton()
+        fpsPopup.controlSize = .small
+        fpsPopup.font = UIStyle.Text.body()
         for f in fpsChoices {
             fpsPopup.addItem(withTitle: L10n.tr("\(f) 帧/秒", "\(f) fps"))
         }
         fpsPopup.target = self
         fpsPopup.action = #selector(settingsChanged)
         fpsPopup.setAccessibilityLabel(L10n.tr("GIF 帧率", "GIF frame rate"))
-        root.addArrangedSubview(row(L10n.tr("帧率", "Frame rate"), fpsPopup))
+        let fpsRow = row(L10n.tr("帧率", "Frame Rate"), fpsPopup)
+        optsInner.addArrangedSubview(fpsRow)
+        UIStyle.fillWidth(fpsRow, in: optsInner)
+
+        let sep1 = UIStyle.hairline()
+        optsInner.addArrangedSubview(sep1)
+        UIStyle.fillWidth(sep1, in: optsInner)
 
         widthPopup = NSPopUpButton()
+        widthPopup.controlSize = .small
+        widthPopup.font = UIStyle.Text.body()
         let widthTitles = [
             L10n.tr("原始尺寸", "Original size"),
             "1280 px", "960 px", "720 px", "480 px",
@@ -278,11 +307,21 @@ final class GifConvertPanel: NSObject, NSWindowDelegate {
         widthPopup.target = self
         widthPopup.action = #selector(settingsChanged)
         widthPopup.setAccessibilityLabel(L10n.tr("GIF 最大宽度", "GIF maximum width"))
-        root.addArrangedSubview(row(L10n.tr("宽度", "Width"), widthPopup))
+        let widthRow = row(L10n.tr("最大宽度", "Max Width"), widthPopup)
+        optsInner.addArrangedSubview(widthRow)
+        UIStyle.fillWidth(widthRow, in: optsInner)
+
+        let sep2 = UIStyle.hairline()
+        optsInner.addArrangedSubview(sep2)
+        UIStyle.fillWidth(sep2, in: optsInner)
 
         outLabel = UIStyle.label("", font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
-        root.addArrangedSubview(outLabel)
-        UIStyle.fillWidth(outLabel, in: root)
+        optsInner.addArrangedSubview(outLabel)
+        UIStyle.fillWidth(outLabel, in: optsInner)
+
+        let optsCard = UIStyle.card(optsInner, padding: UIStyle.Metrics.sp14)
+        root.addArrangedSubview(optsCard)
+        UIStyle.fillWidth(optsCard, in: root)
 
         let statusRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
         progress = NSProgressIndicator()
@@ -294,17 +333,18 @@ final class GifConvertPanel: NSObject, NSWindowDelegate {
         progress.isHidden = true
         progress.setAccessibilityLabel(L10n.tr("转换进度", "Conversion progress"))
         statusRow.addArrangedSubview(progress)
-        progress.widthAnchor.constraint(equalToConstant: 220).isActive = true
+        progress.widthAnchor.constraint(equalToConstant: 200).isActive = true
         statusLabel = UIStyle.label("", font: UIStyle.Text.caption(), color: UIStyle.Palette.textSecondary)
         statusRow.addArrangedSubview(statusLabel)
         root.addArrangedSubview(statusRow)
+        UIStyle.fillWidth(statusRow, in: root)
 
         let buttonRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
         buttonRow.addArrangedSubview(UIStyle.spacer())
         let closeButton = UIStyle.secondaryButton(L10n.tr("关闭", "Close"), target: self, action: #selector(closeClicked))
         closeButton.keyEquivalent = "\u{1b}"
         buttonRow.addArrangedSubview(closeButton)
-        convertButton = UIStyle.primaryButton(L10n.tr("开始转换", "Convert to GIF"), target: self, action: #selector(convertClicked))
+        convertButton = UIStyle.primaryButton(L10n.tr("开始转换", "Convert to GIF"), symbol: "sparkles", target: self, action: #selector(convertClicked))
         convertButton.keyEquivalent = "\r"
         convertButton.hasDestructiveAction = false
         convertButton.setAccessibilityLabel(L10n.tr("开始转换为 GIF", "Convert to GIF"))
@@ -322,8 +362,10 @@ final class GifConvertPanel: NSObject, NSWindowDelegate {
         let l = UIStyle.controlLabel(title)
         l.setAccessibilityLabel(title)
         s.addArrangedSubview(l)
+        s.addArrangedSubview(UIStyle.spacer())
+        control.translatesAutoresizingMaskIntoConstraints = false
         s.addArrangedSubview(control)
-        control.widthAnchor.constraint(equalToConstant: UIStyle.Metrics.sliderWidth).isActive = true
+        control.widthAnchor.constraint(equalToConstant: 140).isActive = true
         return s
     }
 

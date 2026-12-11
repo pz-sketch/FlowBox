@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import os
 import SharedCore
 
@@ -296,7 +297,12 @@ final class ScreenshotSession: NSObject {
             NSLog("[FlowBox] 截图:已保存 \(url.path)")
         } catch {
             NSLog("[FlowBox] 截图保存失败: \(error.localizedDescription)")
-            ToastWindow.show(text: L10n.tr("保存失败：\(error.localizedDescription)", "Save failed: \(error.localizedDescription)"), at: screenPoint(of: view, viewPoint: NSPoint(x: sel.midX, y: sel.midY)))
+            ToastWindow.show(
+                text: L10n.tr("保存失败：\(error.localizedDescription)", "Save failed: \(error.localizedDescription)"),
+                symbol: "exclamationmark.triangle.fill",
+                tint: .systemOrange,
+                at: screenPoint(of: view, viewPoint: NSPoint(x: sel.midX, y: sel.midY))
+            )
         }
     }
 
@@ -331,16 +337,20 @@ final class ScreenshotSession: NSObject {
 
 // MARK: - 结果提示
 
-/// 自动消失的小提示条
+/// 自动消失的小提示条（胶囊形态 + 可选图标）
 final class ToastWindow: NSPanel {
 
-    static func show(text: String, at center: NSPoint) {
-        let font = UIStyle.Text.hudText(12, weight: .medium)
+    static func show(text: String, symbol: String? = "checkmark.circle.fill", tint: NSColor = .systemGreen, at center: NSPoint) {
+        let font = UIStyle.Text.hudText(12.5, weight: .medium)
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIStyle.Palette.HUD.text]
         let textSize = (text as NSString).size(withAttributes: attrs)
-        let padding: CGFloat = 18
-        let boxW = textSize.width + padding * 2
-        let boxH = textSize.height + 14
+        let hasIcon = symbol != nil && NSImage(systemSymbolName: symbol!, accessibilityDescription: nil) != nil
+        let iconSide: CGFloat = hasIcon ? 15 : 0
+        let iconGap: CGFloat = hasIcon ? 7 : 0
+        let padX: CGFloat = 16
+        let boxW = padX * 2 + iconSide + iconGap + ceil(textSize.width)
+        let boxH = max(34, ceil(textSize.height) + 14)
+        let radius = boxH / 2
 
         // 外扩宿主视图给投影留出空间（窗口边界会裁掉超出内容区的阴影）
         let shadowMargin: CGFloat = 20
@@ -348,28 +358,35 @@ final class ToastWindow: NSPanel {
 
         let container = NSView(frame: NSRect(x: shadowMargin, y: shadowMargin, width: boxW, height: boxH))
         container.wantsLayer = true
-        container.layer?.backgroundColor = UIStyle.Palette.HUD.toastFill.cgColor
-        container.layer?.cornerRadius = UIStyle.Metrics.radiusM
+        container.layer?.backgroundColor = UIStyle.Palette.HUD.panel.cgColor
+        container.layer?.cornerRadius = radius
         container.layer?.cornerCurve = .continuous
         container.layer?.borderWidth = 1
         container.layer?.borderColor = UIStyle.Palette.HUD.panelBorder.cgColor
         container.layer?.shadowColor = UIStyle.Palette.HUD.shadow.cgColor
         container.layer?.shadowOpacity = 1
-        container.layer?.shadowRadius = 10
-        container.layer?.shadowOffset = NSSize(width: 0, height: 2)
+        container.layer?.shadowRadius = 12
+        container.layer?.shadowOffset = NSSize(width: 0, height: -2)
         container.layer?.shadowPath = CGPath(
             roundedRect: container.bounds,
-            cornerWidth: UIStyle.Metrics.radiusM,
-            cornerHeight: UIStyle.Metrics.radiusM,
+            cornerWidth: radius,
+            cornerHeight: radius,
             transform: nil
         )
+        if hasIcon, let sym = symbol, let img = NSImage(systemSymbolName: sym, accessibilityDescription: nil) {
+            let iv = NSImageView(frame: NSRect(x: padX, y: (boxH - iconSide) / 2, width: iconSide, height: iconSide))
+            iv.image = img
+            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+            iv.contentTintColor = tint
+            container.addSubview(iv)
+        }
         let label = NSTextField(labelWithString: text)
         label.font = font
         label.textColor = UIStyle.Palette.HUD.text
         label.frame = NSRect(
-            x: padding,
+            x: padX + iconSide + iconGap,
             y: (boxH - textSize.height) / 2,
-            width: textSize.width,
+            width: ceil(textSize.width) + 2,
             height: textSize.height
         )
         container.addSubview(label)
@@ -493,6 +510,8 @@ final class OverlayView: NSView {
     private var toolbarDrag = false
     /// 马赛克刷头跟随鼠标的位置(用于绘制圆圈预览)
     private var mosaicPreviewPoint: CGPoint?
+    /// 工具条当前悬停按钮(绘制悬停底色与浮动提示)
+    private var hoveredToolbarAction: ToolbarAction?
 
     // MARK: 自绘工具条
 
@@ -603,42 +622,28 @@ final class OverlayView: NSView {
         needsDisplay = true
     }
 
-    /// 选区背景原图(不含标注/边框),用于 OCR
+    /// 选区背景原图(不含标注/边框),整像素直裁、无亚像素重采样,用于 OCR
     private func croppedBackgroundCGImage() -> CGImage? {
-        guard let sel = selectionRect else { return nil }
-        let scale = CGFloat(bgImage.width) / bounds.width
-        let pw = max(1, Int((sel.width * scale).rounded()))
-        let ph = max(1, Int((sel.height * scale).rounded()))
-        let colorSpace = bgImage.colorSpace ?? CGColorSpaceCreateDeviceRGB()
-        guard let ctx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.interpolationQuality = .high
-        ctx.setAllowsAntialiasing(true)
-        // 与 renderCropPNG 保持一致的翻转变换
-        ctx.translateBy(x: 0, y: CGFloat(ph))
-        ctx.scaleBy(x: scale, y: -scale)
-        ctx.translateBy(x: -sel.minX, y: -sel.minY)
-        let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: true)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsCtx
-        // 仅画背景,不含 chrome 与标注
-        ctx.saveGState()
-        ctx.translateBy(x: bounds.minX, y: bounds.maxY)
-        ctx.scaleBy(x: 1, y: -1)
-        ctx.draw(bgImage, in: CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height))
-        ctx.restoreGState()
-        NSGraphicsContext.restoreGraphicsState()
-        return ctx.makeImage()
+        guard let sel = selectionRect,
+              let crop = SelectionGeometry.pixelCrop(
+                  selection: sel,
+                  bounds: bounds,
+                  imageWidth: bgImage.width,
+                  imageHeight: bgImage.height
+              )
+        else { return nil }
+        return bgImage.cropping(to: crop.pixelRect)
     }
 
     /// 识别当前选区的文字:后台 Vision 识别 → 复制+可编辑浮层展示
     private func runOCR() {
         guard !isOCRing else { return }
         guard let sel = selectionRect, sel.width >= 8, sel.height >= 8 else {
-            ToastWindow.show(text: L10n.tr("请先框选区域", "Select an area first"), at: NSPoint(x: bounds.midX, y: bounds.midY))
+            ToastWindow.show(text: L10n.tr("请先框选区域", "Select an area first"), symbol: "crop", tint: .white, at: NSPoint(x: bounds.midX, y: bounds.midY))
             return
         }
         guard let image = croppedBackgroundCGImage() else {
-            ToastWindow.show(text: L10n.tr("识别失败:无法获取图像", "OCR failed: no image"), at: NSPoint(x: sel.midX, y: sel.midY))
+            ToastWindow.show(text: L10n.tr("识别失败:无法获取图像", "OCR failed: no image"), symbol: "exclamationmark.triangle.fill", tint: .systemOrange, at: NSPoint(x: sel.midX, y: sel.midY))
             return
         }
         isOCRing = true
@@ -649,7 +654,7 @@ final class OverlayView: NSView {
             let inWindow = convert(anchor, to: nil)
             return w.convertToScreen(NSRect(origin: inWindow, size: .zero)).origin
         }()
-        ToastWindow.show(text: L10n.tr("识别中…", "Recognizing…"), at: screenCenter)
+        ToastWindow.show(text: L10n.tr("识别中…", "Recognizing…"), symbol: "doc.text.magnifyingglass", tint: .controlAccentColor, at: screenCenter)
         OCRService.recognize(cgImage: image) { [weak self] result in
             guard let self else { return }
             self.isOCRing = false
@@ -658,7 +663,7 @@ final class OverlayView: NSView {
             case .success(let text):
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed.isEmpty {
-                    ToastWindow.show(text: L10n.tr("未识别到文字", "No text found"), at: screenCenter)
+                    ToastWindow.show(text: L10n.tr("未识别到文字", "No text found"), symbol: "info.circle.fill", tint: .white, at: screenCenter)
                     return
                 }
                 let pb = NSPasteboard.general
@@ -666,7 +671,7 @@ final class OverlayView: NSView {
                 pb.setString(trimmed, forType: .string)
                 OCRResultWindow.show(text: trimmed, at: screenCenter)
             case .failure(let error):
-                ToastWindow.show(text: L10n.tr("识别失败: \(error.localizedDescription)", "OCR failed: \(error.localizedDescription)"), at: screenCenter)
+                ToastWindow.show(text: L10n.tr("识别失败: \(error.localizedDescription)", "OCR failed: \(error.localizedDescription)"), symbol: "exclamationmark.triangle.fill", tint: .systemOrange, at: screenCenter)
             }
         }
     }
@@ -694,7 +699,21 @@ final class OverlayView: NSView {
     required init?(coder: NSCoder) { fatalError("不支持从 NSCoder 初始化") }
 
     override var isFlipped: Bool { true }
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); window?.invalidateCursorRects(for: self) }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        syncBackingScale()
+        window?.invalidateCursorRects(for: self)
+    }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        syncBackingScale()
+        needsDisplay = true
+    }
+    private func syncBackingScale() {
+        if let scale = window?.backingScaleFactor {
+            layer?.contentsScale = scale
+        }
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private var trackingArea: NSTrackingArea?
@@ -747,16 +766,30 @@ final class OverlayView: NSView {
     override func mouseMoved(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         updateCursor(at: p)
-        guard tool == .mosaic, phase == .annotating, selectionRect != nil, currentStroke == nil else {
-            if mosaicPreviewPoint != nil { mosaicPreviewPoint = nil; needsDisplay = true }
-            return
+
+        let nextHovered: ToolbarAction? = {
+            guard let (_, buttons) = toolbarLayout() else { return nil }
+            return buttons.first(where: { $0.rect.contains(p) })?.action
+        }()
+        var dirty = false
+        if nextHovered != hoveredToolbarAction {
+            hoveredToolbarAction = nextHovered
+            dirty = true
         }
-        if let sel = selectionRect, sel.contains(p), toolbarLayout()?.rect.contains(p) != true {
-            mosaicPreviewPoint = p
-        } else {
+
+        if tool == .mosaic, phase == .annotating, selectionRect != nil, currentStroke == nil {
+            if let sel = selectionRect, sel.contains(p), toolbarLayout()?.rect.contains(p) != true {
+                mosaicPreviewPoint = p
+            } else {
+                mosaicPreviewPoint = nil
+            }
+            dirty = true
+        } else if mosaicPreviewPoint != nil {
             mosaicPreviewPoint = nil
+            dirty = true
         }
-        needsDisplay = true
+
+        if dirty { needsDisplay = true }
     }
 
     override func resetCursorRects() {
@@ -1086,7 +1119,14 @@ final class OverlayView: NSView {
     /// 绘制背景与标注;chrome=true 时附加压暗遮罩、边框、提示等界面元素。
     /// 调用方须保证 ctx 为「顶左原点」坐标系(AppKit 翻转视图自带,导出时手动翻转)。
     private func drawScene(in ctx: CGContext, chrome: Bool) {
+        ctx.saveGState()
+        let backingScale = window?.backingScaleFactor ?? 1
+        let isExactPixelMatch =
+            bgImage.width == Int((bounds.width * backingScale).rounded())
+            && bgImage.height == Int((bounds.height * backingScale).rounded())
+        ctx.interpolationQuality = isExactPixelMatch ? .none : .high
         drawBitmap(bgImage, in: bounds, ctx: ctx)
+        ctx.restoreGState()
 
         if chrome, let sel = selectionRect {
             // 选区外压暗
@@ -1113,7 +1153,7 @@ final class OverlayView: NSView {
             ctx.setStrokeColor(UIStyle.Palette.HUD.selectionStroke.cgColor)
             ctx.setLineWidth(1.5)
             ctx.stroke(sel)
-            // 四角手柄
+            // 四角圆形手柄
             let h: CGFloat = 8
             let corners = [
                 sel.origin,
@@ -1124,10 +1164,10 @@ final class OverlayView: NSView {
             for corner in corners {
                 let r = CGRect(x: corner.x - h / 2, y: corner.y - h / 2, width: h, height: h)
                 ctx.setFillColor(UIStyle.Palette.HUD.selectionStroke.cgColor)
-                ctx.fill(r)
+                ctx.fillEllipse(in: r)
                 ctx.setStrokeColor(UIStyle.Palette.HUD.selectionHandleShadow.cgColor)
                 ctx.setLineWidth(1)
-                ctx.stroke(r)
+                ctx.strokeEllipse(in: r)
             }
             // 尺寸标签(选区上方,越界时移入选区内);未选工具时附带「可拖动」提示
             var text = L10n.tr("尺寸 \(Int(sel.width)) × \(Int(sel.height))", "Size \(Int(sel.width)) × \(Int(sel.height))")
@@ -1186,42 +1226,48 @@ final class OverlayView: NSView {
             }
         }
         // 按钮
+        var hoveredButton: (action: ToolbarAction, rect: CGRect)?
         for (action, r) in buttons {
             let isActive = (action == .pen && tool == .pen)
                 || (action == .mosaic && tool == .mosaic)
                 || (action == .text && tool == .text)
                 || (action == .rect && tool == .rect)
                 || (action == .ellipse && tool == .ellipse)
+            let isHovered = (hoveredToolbarAction == action)
             let isConfirm = action == .confirm
             let isOCR = action == .ocr
             let dimmed = (action == .undo && strokes.isEmpty) || (isOCR && isOCRing)
+            if isHovered { hoveredButton = (action, r) }
 
-            // 选中态:用系统强调色浅底,比白底更醒目
+            // 选中态 / 悬停态
             if isActive {
                 hud.iconActiveFill.setFill()
-                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6).fill()
+                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7).fill()
                 hud.iconActiveBorder.setStroke()
-                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6).stroke()
-            }
-            if isConfirm {
-                hud.confirmFill.setFill()
-                NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7).stroke()
+            } else if isConfirm {
+                (isHovered ? NSColor.systemGreen : hud.confirmFill).setFill()
+                NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
             } else if action == .cancel {
-                // 取消用浅灰底,避免与确认同权重
-                hud.groupFill.setFill()
-                NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+                (isHovered ? NSColor.systemRed.withAlphaComponent(0.14) : hud.groupFill).setFill()
+                NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
             } else if isOCR && isOCRing {
                 hud.groupFill.setFill()
-                NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+                NSBezierPath(roundedRect: r, xRadius: 7, yRadius: 7).fill()
+            } else if isHovered && !dimmed {
+                NSColor.black.withAlphaComponent(0.08).setFill()
+                NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7).fill()
             }
 
             if let image = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: action.title) {
                 image.isTemplate = true
-                let iconSize: CGFloat = 18
+                let iconSize: CGFloat = 17
                 let iconRect = NSRect(x: r.midX - iconSize / 2, y: r.midY - iconSize / 2, width: iconSize, height: iconSize)
                 let iconColor: NSColor
                 if isConfirm {
                     iconColor = dimmed ? hud.text.withAlphaComponent(0.4) : hud.text
+                } else if action == .cancel && isHovered {
+                    iconColor = NSColor.systemRed
                 } else if isActive {
                     iconColor = dimmed ? hud.iconActive.withAlphaComponent(0.45) : hud.iconActive
                 } else {
@@ -1234,7 +1280,14 @@ final class OverlayView: NSView {
                 image.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 NSGraphicsContext.restoreGraphicsState()
             }
-            _ = action.title
+        }
+
+        // 悬停按钮的迷你文字提示气泡（贴在工具条下方，靠底边时翻到上方）
+        if let hovered = hoveredButton {
+            let tipY: CGFloat = tbRect.maxY + 26 < bounds.height
+                ? tbRect.maxY + 8
+                : max(4, tbRect.minY - 26)
+            drawLabel(hovered.action.title, at: NSPoint(x: hovered.rect.midX, y: tipY), centered: true)
         }
     }
 
@@ -1380,34 +1433,70 @@ final class OverlayView: NSView {
 
     // MARK: 导出
 
-    /// 把当前选区(含标注)按屏幕像素密度渲染为 PNG(无损,Retina 原生像素)
+    /// 把当前选区(含标注)按屏幕像素密度渲染为 PNG(整像素裁切无亚像素发糊,并写入 Retina DPI)
     func renderCropPNG() -> Data? {
-        guard let sel = selectionRect else { return nil }
-        let scale = CGFloat(bgImage.width) / bounds.width
-        let pw = max(1, Int((sel.width * scale).rounded()))
-        let ph = max(1, Int((sel.height * scale).rounded()))
-        let colorSpace = bgImage.colorSpace ?? CGColorSpaceCreateDeviceRGB()
-        guard let cgCtx = CGContext(
-            data: nil, width: pw, height: ph,
-            bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-        cgCtx.interpolationQuality = .high
-        cgCtx.setAllowsAntialiasing(true)
-        cgCtx.setShouldAntialias(true)
-        // 视图是翻转坐标(顶左原点);变换到像素空间
-        cgCtx.translateBy(x: 0, y: CGFloat(ph))
-        cgCtx.scaleBy(x: scale, y: -scale)
-        cgCtx.translateBy(x: -sel.minX, y: -sel.minY)
-        let nsCtx = NSGraphicsContext(cgContext: cgCtx, flipped: true)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = nsCtx
-        drawScene(in: cgCtx, chrome: false)
-        NSGraphicsContext.restoreGraphicsState()
-        guard let cgOut = cgCtx.makeImage() else { return nil }
+        guard let sel = selectionRect,
+              let crop = SelectionGeometry.pixelCrop(
+                  selection: sel,
+                  bounds: bounds,
+                  imageWidth: bgImage.width,
+                  imageHeight: bgImage.height
+              ),
+              let croppedBg = bgImage.cropping(to: crop.pixelRect)
+        else { return nil }
+
+        let cgOut: CGImage
+        if strokes.isEmpty {
+            // 无标注时直接编码原图整像素裁切块:零重绘、零亚像素插值、零色彩二次转换
+            cgOut = croppedBg
+        } else {
+            let pw = crop.pixelWidth
+            let ph = crop.pixelHeight
+            let preferredSpace = bgImage.colorSpace ?? CGColorSpaceCreateDeviceRGB()
+            let fallbackSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+            let ctx = CGContext(
+                data: nil, width: pw, height: ph,
+                bitsPerComponent: 8, bytesPerRow: 0, space: preferredSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) ?? CGContext(
+                data: nil, width: pw, height: ph,
+                bitsPerComponent: 8, bytesPerRow: 0, space: fallbackSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+            guard let cgCtx = ctx else { return nil }
+
+            // 先按 1:1 整像素直接贴入裁切后的背景原图,彻底避免亚像素重采样发糊
+            cgCtx.saveGState()
+            cgCtx.interpolationQuality = .none
+            cgCtx.draw(croppedBg, in: CGRect(x: 0, y: 0, width: pw, height: ph))
+            cgCtx.restoreGState()
+
+            // 再切到与整像素裁切原点对齐的顶左视图坐标系,叠加矢量标注与马赛克
+            cgCtx.interpolationQuality = .high
+            cgCtx.setAllowsAntialiasing(true)
+            cgCtx.setShouldAntialias(true)
+            cgCtx.setAllowsFontSmoothing(true)
+            cgCtx.setShouldSmoothFonts(true)
+            cgCtx.translateBy(x: 0, y: CGFloat(ph))
+            cgCtx.scaleBy(x: crop.scaleX, y: -crop.scaleY)
+            cgCtx.translateBy(x: -crop.alignedOrigin.x, y: -crop.alignedOrigin.y)
+            let nsCtx = NSGraphicsContext(cgContext: cgCtx, flipped: true)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = nsCtx
+            for stroke in strokes { drawStroke(stroke, in: cgCtx) }
+            NSGraphicsContext.restoreGraphicsState()
+
+            guard let rendered = cgCtx.makeImage() else { return nil }
+            cgOut = rendered
+        }
+
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data as CFMutableData, "public.png" as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, cgOut, nil)
+        let props: [CFString: Any] = [
+            kCGImagePropertyDPIWidth: crop.dpiWidth,
+            kCGImagePropertyDPIHeight: crop.dpiHeight,
+        ]
+        CGImageDestinationAddImage(dest, cgOut, props as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return data as Data
     }

@@ -36,7 +36,7 @@ final class QuarantinePanel: NSObject {
         window = win
 
         guard let content = win.contentView else { return }
-        UIStyle.attachHUDMaterial(to: content)
+        UIStyle.attachAppearanceKick(to: content)
 
         // 首行要避开标题栏上的红黄绿按钮，否则头部图标会和它们叠在一起
         let root = UIStyle.vStack(spacing: UIStyle.Metrics.sp14)
@@ -50,26 +50,21 @@ final class QuarantinePanel: NSObject {
 
         let headerRow = UIStyle.sectionHeader(
             title: L10n.tr("去除隔离", "De-Quarantine"),
-            subtitle: L10n.tr("拖入文件后一键清理隔离属性，可直接打开", "Drop files to strip the quarantine attribute and open them directly"),
+            subtitle: L10n.tr("拖入 .app / .dmg / .pkg 一键清理隔离属性（xattr -dr），可直接打开", "Drop .app / .dmg / .pkg to clear quarantine (xattr -dr) and open directly"),
             symbol: "shield.lefthalf.filled",
             tint: UIStyle.Palette.neutralTint
         )
         root.addArrangedSubview(headerRow)
         UIStyle.fillWidth(headerRow, in: root)
 
-        let hint = UIStyle.hint(L10n.tr(
-            "把 .app / .dmg / .pkg 等拖到下方区域，点「去除隔离」即执行 xattr -dr",
-            "Drop .app / .dmg / .pkg below, then click De-Quarantine to run xattr -dr"))
-        root.addArrangedSubview(hint)
-        UIStyle.fillWidth(hint, in: root)
-
         let dropView = DropView(panel: self)
         dropView.wantsLayer = true
         dropView.layer?.cornerRadius = UIStyle.Metrics.radiusL
+        dropView.layer?.cornerCurve = .continuous
         dropView.layer?.masksToBounds = true
         dropView.translatesAutoresizingMaskIntoConstraints = false
         root.addArrangedSubview(dropView)
-        dropView.heightAnchor.constraint(greaterThanOrEqualToConstant: 140).isActive = true
+        dropView.heightAnchor.constraint(equalToConstant: 126).isActive = true
         UIStyle.fillWidth(dropView, in: root)
 
         let scroll = NSScrollView()
@@ -120,7 +115,7 @@ final class QuarantinePanel: NSObject {
         let listCard = UIStyle.card(listWrapper, padding: 0)
         root.addArrangedSubview(listCard)
         UIStyle.fillWidth(listCard, in: root)
-        listWrapper.heightAnchor.constraint(equalToConstant: 150).isActive = true
+        listWrapper.heightAnchor.constraint(greaterThanOrEqualToConstant: 176).isActive = true
 
         // 底部按钮
         let bar = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
@@ -237,42 +232,49 @@ extension QuarantinePanel: NSTableViewDataSource, NSTableViewDelegate {
         if view == nil {
             view = NSTableCellView()
             view?.identifier = id
-            let rowStack = NSStackView()
-            rowStack.orientation = .horizontal
-            rowStack.alignment = .centerY
-            rowStack.spacing = 8
-            rowStack.translatesAutoresizingMaskIntoConstraints = false
-            let icon = NSImageView(image: NSImage(systemSymbolName: "doc.fill", accessibilityDescription: nil) ?? NSImage())
-            icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
-            icon.contentTintColor = UIStyle.Palette.textTertiary
+            let rowStack = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
+
+            let icon = NSImageView()
+            icon.identifier = NSUserInterfaceItemIdentifier("icon")
+            icon.imageScaling = .scaleProportionallyUpOrDown
             icon.translatesAutoresizingMaskIntoConstraints = false
-            icon.widthAnchor.constraint(equalToConstant: 14).isActive = true
-            icon.heightAnchor.constraint(equalToConstant: 14).isActive = true
+            icon.widthAnchor.constraint(equalToConstant: 22).isActive = true
+            icon.heightAnchor.constraint(equalToConstant: 22).isActive = true
             rowStack.addArrangedSubview(icon)
-            let tf = NSTextField(labelWithString: "")
-            tf.identifier = NSUserInterfaceItemIdentifier("tf")
-            tf.lineBreakMode = .byTruncatingMiddle
-            tf.font = UIStyle.Text.body()
-            tf.textColor = UIStyle.Palette.text
-            tf.translatesAutoresizingMaskIntoConstraints = false
-            rowStack.addArrangedSubview(tf)
+
+            let textStack = UIStyle.vStack(spacing: 1)
+            let nameField = UIStyle.label("", font: UIStyle.Text.body(.medium), color: UIStyle.Palette.text)
+            nameField.identifier = NSUserInterfaceItemIdentifier("name")
+            nameField.lineBreakMode = .byTruncatingMiddle
+            textStack.addArrangedSubview(nameField)
+
+            let pathField = UIStyle.label("", font: UIStyle.Text.micro(), color: UIStyle.Palette.textTertiary)
+            pathField.identifier = NSUserInterfaceItemIdentifier("path")
+            pathField.lineBreakMode = .byTruncatingMiddle
+            textStack.addArrangedSubview(pathField)
+
+            rowStack.addArrangedSubview(textStack)
             view?.addSubview(rowStack)
             NSLayoutConstraint.activate([
-                rowStack.leadingAnchor.constraint(equalTo: view!.leadingAnchor, constant: 8),
-                rowStack.trailingAnchor.constraint(equalTo: view!.trailingAnchor, constant: -8),
-                rowStack.topAnchor.constraint(equalTo: view!.topAnchor, constant: 4),
-                rowStack.bottomAnchor.constraint(equalTo: view!.bottomAnchor, constant: -4),
+                rowStack.leadingAnchor.constraint(equalTo: view!.leadingAnchor, constant: UIStyle.Metrics.sp12),
+                rowStack.trailingAnchor.constraint(equalTo: view!.trailingAnchor, constant: -UIStyle.Metrics.sp12),
+                rowStack.centerYAnchor.constraint(equalTo: view!.centerYAnchor),
             ])
         }
-        if let tf = view?.subviews.first?.subviews.compactMap({ $0 as? NSTextField }).first ?? view?.subviews.first(where: { $0.identifier == NSUserInterfaceItemIdentifier("tf") }) as? NSTextField {
-            tf.stringValue = paths[row]
-        } else {
-            (view?.subviews.first(where: { $0.identifier == NSUserInterfaceItemIdentifier("tf") }) as? NSTextField)?.stringValue = paths[row]
+        let path = paths[row]
+        let url = URL(fileURLWithPath: path)
+        if let rowStack = view?.subviews.first as? NSStackView {
+            if let icon = rowStack.arrangedSubviews.first as? NSImageView {
+                icon.image = NSWorkspace.shared.icon(forFile: path)
+            }
+            if let textStack = rowStack.arrangedSubviews.last as? NSStackView {
+                (textStack.arrangedSubviews.first as? NSTextField)?.stringValue = url.lastPathComponent
+                (textStack.arrangedSubviews.last as? NSTextField)?.stringValue = url.deletingLastPathComponent().path
+            }
         }
-        // 选中态圆角背景：系统会自动高亮，这里加一点内边距即可
         return view
     }
-    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { 28 }
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { 42 }
 }
 
 private final class DropView: NSView {

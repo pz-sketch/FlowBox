@@ -36,31 +36,31 @@ enum UIStyle {
         static let radiusXL: CGFloat = 16
 
         /// 常用尺寸
-        static let controlHeight: CGFloat = 26
+        static let controlHeight: CGFloat = 28
         static let smallControlHeight: CGFloat = 24
         static let iconButtonSize: CGFloat = 26
-        static let chipSize: CGFloat = 28
+        static let chipSize: CGFloat = 30
         /// 滑杆与数值输入框（设置页所有参数行共用同一宽度，避免各行参差）
-        static let sliderWidth: CGFloat = 150
-        static let numberFieldWidth: CGFloat = 64
+        static let sliderWidth: CGFloat = 156
+        static let numberFieldWidth: CGFloat = 62
         /// 参数行左侧标签列宽度（步进器/滑杆因此能纵向对齐）
-        static let labelColumnWidth: CGFloat = 210
+        static let labelColumnWidth: CGFloat = 200
 
         /// 设置窗口（左侧栏 + 右内容列）
-        static let windowWidth: CGFloat = 840
+        static let windowWidth: CGFloat = 860
         /// 默认高度取「让大多数 Tab 免滚动」的值：内容更长的 Tab 在窗口内滚动，窗口本身不再随 Tab 变形
-        static let windowHeight: CGFloat = 640
-        static let minimumWindowWidth: CGFloat = 720
-        static let minimumWindowHeight: CGFloat = 420
+        static let windowHeight: CGFloat = 650
+        static let minimumWindowWidth: CGFloat = 740
+        static let minimumWindowHeight: CGFloat = 440
 
         /// 侧边栏导航列（红绿灯压在其上方，行区从安全距离下开始）
-        static let sidebarWidth: CGFloat = 200
+        static let sidebarWidth: CGFloat = 196
         static let sidebarRowHeight: CGFloat = 34
         /// 设置窗口内容区左右内边距，也是窗口顶部留白（透明标题栏下）
         static let windowPadding: CGFloat = 24
-        static let windowTopInset: CGFloat = 18
+        static let windowTopInset: CGFloat = 20
         /// 透明标题栏窗口里，内容首行需要避开的红黄绿按钮区域高度
-        static let titlebarClearance: CGFloat = 34
+        static let titlebarClearance: CGFloat = 36
 
         /// 卡片内边距
         static let cardPadding: CGFloat = 16
@@ -85,12 +85,14 @@ enum UIStyle {
         static var window: NSColor { .windowBackgroundColor }
         static var card: NSColor { .controlBackgroundColor }
         static var cardBorder: NSColor { .separatorColor }
-        static var inset: NSColor { .separatorColor.withAlphaComponent(0.07) }
+        static var inset: NSColor { .labelColor.withAlphaComponent(0.055) }
+        static var hoverFill: NSColor { .labelColor.withAlphaComponent(0.065) }
+        static var pressedFill: NSColor { .labelColor.withAlphaComponent(0.11) }
         /// 图标按钮底:原生动态色(不带 alpha)——带 alpha 的色喂给 LayerBacked 系后,
         /// 外观热切换若 viewDidChangeEffectiveAppearance 传播缺失,layer 上会钉死旧外观颜色(实测黑块按钮)
         static var control: NSColor { .controlBackgroundColor }
-        static var controlBorder: NSColor { .separatorColor.withAlphaComponent(0.45) }
-        static var hairline: NSColor { .separatorColor.withAlphaComponent(0.4) }
+        static var controlBorder: NSColor { .separatorColor.withAlphaComponent(0.5) }
+        static var hairline: NSColor { .separatorColor.withAlphaComponent(0.32) }
 
         /// 文本层级
         static var text: NSColor { .labelColor }
@@ -226,12 +228,63 @@ enum UIStyle {
         }
     }
 
-    /// 同上，用于按钮（主按钮/图标按钮的填充与描边）
+    /// 同上，用于按钮（主按钮/次按钮/图标按钮的填充、描边、悬停、按压与禁用反馈）
     class LayerBackedButton: NSButton {
         var fill: NSColor? { didSet { syncLayer() } }
+        var hoverFillColor: NSColor? { didSet { syncLayer() } }
+        var pressedFillColor: NSColor? { didSet { syncLayer() } }
         var stroke: NSColor? { didSet { syncLayer() } }
         var radius: CGFloat = 0 { didSet { syncLayer() } }
         var strokeWidth: CGFloat = 0 { didSet { syncLayer() } }
+        var horizontalPadding: CGFloat = 0 { didSet { invalidateIntrinsicContentSize() } }
+        var fixedHeight: CGFloat? = nil { didSet { invalidateIntrinsicContentSize() } }
+
+        private var isHovered = false { didSet { if oldValue != isHovered { syncLayer() } } }
+        private var isPressed = false { didSet { if oldValue != isPressed { syncLayer() } } }
+
+        override var isEnabled: Bool {
+            didSet { syncLayer() }
+        }
+
+        override var intrinsicContentSize: NSSize {
+            var size = super.intrinsicContentSize
+            if horizontalPadding > 0 {
+                size.width += horizontalPadding * 2
+            }
+            if let h = fixedHeight {
+                size.height = max(size.height, h)
+            }
+            return size
+        }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(
+                rect: bounds,
+                options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            ))
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            super.mouseEntered(with: event)
+            isHovered = true
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            super.mouseExited(with: event)
+            isHovered = false
+            isPressed = false
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard isEnabled else { return }
+            isPressed = true
+            super.mouseDown(with: event)
+            isPressed = false
+        }
 
         override func viewDidChangeEffectiveAppearance() {
             super.viewDidChangeEffectiveAppearance()
@@ -244,8 +297,19 @@ enum UIStyle {
             layer.cornerRadius = radius
             layer.cornerCurve = .continuous
             layer.borderWidth = strokeWidth
+            alphaValue = isEnabled ? 1.0 : 0.45
+            let activeFill: NSColor?
+            if !isEnabled {
+                activeFill = fill
+            } else if isPressed {
+                activeFill = pressedFillColor ?? hoverFillColor ?? fill
+            } else if isHovered {
+                activeFill = hoverFillColor ?? fill
+            } else {
+                activeFill = fill
+            }
             effectiveAppearance.performAsCurrentDrawingAppearance {
-                layer.backgroundColor = fill?.cgColor
+                layer.backgroundColor = activeFill?.cgColor
                 layer.borderColor = stroke?.cgColor
             }
         }
@@ -429,10 +493,10 @@ enum UIStyle {
         symbol: String? = nil,
         tint: NSColor = Palette.accent
     ) -> NSView {
-        let row = hStack(spacing: Metrics.sp10)
-        row.addArrangedSubview(iconChip(symbol: symbol ?? "sparkles", tint: tint))
+        let row = hStack(spacing: Metrics.sp12)
+        row.addArrangedSubview(iconChip(symbol: symbol ?? "sparkles", size: Metrics.chipSize, tint: tint, pointSize: 14))
         let stack = vStack(spacing: Metrics.sp2)
-        stack.addArrangedSubview(label(title, font: Text.title(), color: Palette.text))
+        stack.addArrangedSubview(label(title, font: Text.display(.semibold), color: Palette.text))
         let sub = label(subtitle, font: Text.caption(), color: Palette.textSecondary)
         sub.lineBreakMode = .byWordWrapping
         sub.maximumNumberOfLines = 2
@@ -451,18 +515,18 @@ enum UIStyle {
         return b
     }
 
-    /// 开关行：开关滑块 + 说明文字（对齐 macOS 系统设置的开关观感）
+    /// 开关行：左文案（标题 + 可选副标题）、右滑块（对齐 macOS 系统设置的分组列表行观感）
     ///
     /// 目标动作的 sender 是行本身；`state` / `isEnabled` / `identifier` / `tag` 都转发到内部滑块，
-    /// 因此原来按 NSButton 写的开关逻辑只需把类型换成 `SwitchRow`。
+    /// 点击行内任意空白/文字区域同样可切换，交互面积更大。
     final class SwitchRow: NSView {
 
         let toggle = NSSwitch()
         private let titleLabel: NSTextField
+        private let subtitleLabel: NSTextField?
 
         var target: AnyObject?
         var action: Selector?
-        // tag / identifier 由 NSView 提供，无需重复声明
 
         var state: NSControl.StateValue {
             get { toggle.state }
@@ -474,39 +538,71 @@ enum UIStyle {
             didSet {
                 toggle.isEnabled = isEnabled
                 titleLabel.textColor = isEnabled ? Palette.text : Palette.textTertiary
+                subtitleLabel?.textColor = isEnabled ? Palette.textSecondary : Palette.textQuaternary
             }
         }
 
-        init(title: String, target: AnyObject?, action: Selector?) {
+        init(title: String, subtitle: String? = nil, target: AnyObject?, action: Selector?) {
             self.target = target
             self.action = action
-            self.titleLabel = UIStyle.label(title, font: Text.body(), color: Palette.text)
+            self.titleLabel = UIStyle.label(title, font: Text.body(.medium), color: Palette.text)
+            if let subtitle, !subtitle.isEmpty {
+                self.subtitleLabel = UIStyle.hint(subtitle, color: Palette.textSecondary, font: Text.caption())
+            } else {
+                self.subtitleLabel = nil
+            }
             super.init(frame: .zero)
             translatesAutoresizingMaskIntoConstraints = false
+
+            let textStack = UIStyle.vStack(spacing: Metrics.sp2)
+            titleLabel.lineBreakMode = .byWordWrapping
+            titleLabel.maximumNumberOfLines = 2
+            titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            textStack.addArrangedSubview(titleLabel)
+            if let sub = subtitleLabel {
+                textStack.addArrangedSubview(sub)
+                UIStyle.fillWidth(sub, in: textStack)
+            }
 
             toggle.translatesAutoresizingMaskIntoConstraints = false
             toggle.controlSize = .small
             toggle.target = self
             toggle.action = #selector(toggleChanged)
             toggle.setAccessibilityLabel(title)
-            addSubview(toggle)
-            addSubview(titleLabel)
+            toggle.setContentHuggingPriority(.required, for: .horizontal)
+            toggle.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-            titleLabel.lineBreakMode = .byTruncatingTail
+            addSubview(textStack)
+            addSubview(toggle)
+
             NSLayoutConstraint.activate([
-                toggle.leadingAnchor.constraint(equalTo: leadingAnchor),
+                textStack.leadingAnchor.constraint(equalTo: leadingAnchor),
+                textStack.trailingAnchor.constraint(lessThanOrEqualTo: toggle.leadingAnchor, constant: -Metrics.sp14),
+                textStack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Metrics.sp2),
+                textStack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -Metrics.sp2),
+                textStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+
+                toggle.trailingAnchor.constraint(equalTo: trailingAnchor),
                 toggle.centerYAnchor.constraint(equalTo: centerYAnchor),
-                titleLabel.leadingAnchor.constraint(equalTo: toggle.trailingAnchor, constant: Metrics.sp10),
-                titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor),
-                titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-                titleLabel.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: Metrics.sp2),
-                titleLabel.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -Metrics.sp2),
-                heightAnchor.constraint(greaterThanOrEqualToConstant: Metrics.smallControlHeight),
+
+                heightAnchor.constraint(greaterThanOrEqualToConstant: subtitleLabel == nil ? Metrics.controlHeight : 38),
             ])
         }
 
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("not supported") }
+
+        override func mouseUp(with event: NSEvent) {
+            guard isEnabled else { return }
+            let pt = convert(event.locationInWindow, from: nil)
+            // 点在文字区也响应切换，避免用户非要精准点到小滑块
+            if bounds.contains(pt), !toggle.frame.contains(pt) {
+                toggle.state = (toggle.state == .on) ? .off : .on
+                toggleChanged()
+                return
+            }
+            super.mouseUp(with: event)
+        }
 
         @objc private func toggleChanged() {
             guard let action else { return }
@@ -521,8 +617,13 @@ enum UIStyle {
 
     /// 开关行工厂（设置页里「勾选式」选项统一走这里）
     @discardableResult
-    static func switchRow(_ title: String, target: AnyObject? = nil, action: Selector? = nil) -> SwitchRow {
-        SwitchRow(title: title, target: target, action: action)
+    static func switchRow(
+        _ title: String,
+        subtitle: String? = nil,
+        target: AnyObject? = nil,
+        action: Selector? = nil
+    ) -> SwitchRow {
+        SwitchRow(title: title, subtitle: subtitle, target: target, action: action)
     }
 
     /// 侧边栏导航行：SF Symbol + 文字，普通 / 悬停 / 选中三态
@@ -616,19 +717,22 @@ enum UIStyle {
                 background.fill = Palette.accent
                 iconView.contentTintColor = .white
                 titleLabel.textColor = .white
+                titleLabel.font = Text.body(.semibold)
             } else if isHovered {
-                background.fill = Palette.inset
+                background.fill = Palette.hoverFill
                 iconView.contentTintColor = Palette.text
                 titleLabel.textColor = Palette.text
+                titleLabel.font = Text.body(.medium)
             } else {
                 background.fill = nil
                 iconView.contentTintColor = Palette.textSecondary
                 titleLabel.textColor = Palette.text
+                titleLabel.font = Text.body(.medium)
             }
         }
     }
 
-    /// 主按钮：强调色填充
+    /// 主按钮：强调色填充 + 舒适内边距 + 悬停/按压反馈
     @discardableResult
     static func primaryButton(_ title: String, symbol: String? = nil, target: AnyObject?, action: Selector?) -> NSButton {
         let b = LayerBackedButton()
@@ -638,40 +742,63 @@ enum UIStyle {
         b.bezelStyle = .inline
         b.isBordered = false
         b.fill = Palette.accent
+        b.hoverFillColor = Palette.accent.withAlphaComponent(0.88)
+        b.pressedFillColor = Palette.accent.withAlphaComponent(0.76)
         b.radius = Metrics.radiusM
+        b.horizontalPadding = Metrics.sp12
+        b.fixedHeight = Metrics.controlHeight
         b.contentTintColor = .white
         b.attributedTitle = NSAttributedString(string: title, attributes: [
             .font: Text.body(.medium),
             .foregroundColor: NSColor.white,
         ])
         if let symbol, let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+            img.isTemplate = true
             b.image = img
+            b.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
             b.imagePosition = .imageLeading
+            b.imageHugsTitle = true
         }
         b.controlSize = .small
         b.translatesAutoresizingMaskIntoConstraints = false
         return b
     }
 
-    /// 次按钮：描边 + 浅底
+    /// 次按钮：柔和浅底 + 单层细描边 + 悬停反馈（彻底避免系统 rounded bezel + layer 描边双边框）
     @discardableResult
     static func secondaryButton(_ title: String, symbol: String? = nil, target: AnyObject?, action: Selector?) -> NSButton {
-        let b = NSButton(title: title, target: target, action: action)
-        b.bezelStyle = .rounded
-        b.controlSize = .small
-        b.wantsLayer = true
-        b.layer?.cornerRadius = Metrics.radiusS
-        b.layer?.borderWidth = 1
-        b.layer?.borderColor = Palette.controlBorder.cgColor
+        let b = LayerBackedButton()
+        b.title = title
+        b.target = target
+        b.action = action
+        b.bezelStyle = .inline
+        b.isBordered = false
+        b.fill = Palette.control
+        b.hoverFillColor = Palette.hoverFill
+        b.pressedFillColor = Palette.pressedFill
+        b.stroke = Palette.controlBorder
+        b.strokeWidth = 1
+        b.radius = Metrics.radiusM
+        b.horizontalPadding = Metrics.sp12
+        b.fixedHeight = Metrics.controlHeight
+        b.contentTintColor = Palette.text
+        b.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: Text.body(.medium),
+            .foregroundColor: Palette.text,
+        ])
         if let symbol, let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+            img.isTemplate = true
             b.image = img
+            b.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .medium)
             b.imagePosition = .imageLeading
+            b.imageHugsTitle = true
         }
+        b.controlSize = .small
         b.translatesAutoresizingMaskIntoConstraints = false
         return b
     }
 
-    /// 图标按钮：正方形浅底 + 圆角
+    /// 图标按钮：正方形浅底 + 圆角 + 悬停/按压反馈
     @discardableResult
     static func iconButton(symbol: String, target: AnyObject?, action: Selector?, size: CGFloat = Metrics.iconButtonSize) -> NSButton {
         let b = LayerBackedButton()
@@ -685,6 +812,8 @@ enum UIStyle {
         b.bezelStyle = .inline
         b.isBordered = false
         b.fill = Palette.control
+        b.hoverFillColor = Palette.hoverFill
+        b.pressedFillColor = Palette.pressedFill
         b.stroke = Palette.controlBorder
         b.strokeWidth = 1
         b.radius = Metrics.radiusS
@@ -734,16 +863,20 @@ enum UIStyle {
         return v
     }
 
-    /// 状态药丸：软底 + 状态色文字
+    /// 状态药丸：软底 + 状态圆点 + 状态色文字
     static func statusPill(_ text: String, color: NSColor, background: NSColor) -> NSView {
         let container = LayerBackedView()
         container.fill = background
-        container.radius = Metrics.radiusS
+        container.radius = 10
         container.translatesAutoresizingMaskIntoConstraints = false
+        let dot = statusDot(color, size: 6)
         let l = label(text, font: Text.caption(.medium), color: color)
+        container.addSubview(dot)
         container.addSubview(l)
         NSLayoutConstraint.activate([
-            l.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Metrics.sp8),
+            dot.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: Metrics.sp8),
+            dot.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            l.leadingAnchor.constraint(equalTo: dot.trailingAnchor, constant: Metrics.sp6),
             l.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -Metrics.sp8),
             l.topAnchor.constraint(equalTo: container.topAnchor, constant: Metrics.sp2 + 1),
             l.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -(Metrics.sp2 + 1)),
@@ -752,9 +885,10 @@ enum UIStyle {
     }
 
     /// 标签 + 数值（滑杆/步进器右侧的读数）
-    static func valueLabel(_ text: String = "") -> NSTextField {
-        let l = label(text, font: Text.monoDigit(11), color: Palette.textSecondary)
+    static func valueLabel(_ text: String = "", width: CGFloat = 46) -> NSTextField {
+        let l = label(text, font: Text.monoDigit(11.5, weight: .medium), color: Palette.textSecondary)
         l.alignment = .right
+        l.widthAnchor.constraint(equalToConstant: width).isActive = true
         return l
     }
 

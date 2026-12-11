@@ -17,21 +17,27 @@ extension SettingsWindowController {
 
         let cameraCard = permissionStatusCard(
             name: L10n.tr("摄像头 / Camera", "Camera"),
-            purpose: L10n.tr("用于本地人脸在场检测,画面只进内存做矩形检测,不保存不上传。", "Used only for on-device presence detection; frames stay in memory, never saved or uploaded."),
+            purpose: L10n.tr("用于本地人脸在场检测，画面只进内存做矩形检测，不保存不上传。", "Used only for on-device presence detection; frames stay in memory, never saved or uploaded."),
             granted: PermissionManager.isCameraTrusted,
             settingsKey: "camera"
         )
         stack.addArrangedSubview(cameraCard)
-        cameraCard.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        UIStyle.fillWidth(cameraCard, in: stack)
 
-        let inner = UIStyle.vStack(spacing: UIStyle.Metrics.sp12)
+        let inner = UIStyle.vStack(spacing: UIStyle.Metrics.sp10)
 
-        presenceCheck = UIStyle.switchRow(L10n.tr("离开自动锁屏(无操作超时后确认,无人则锁)", "Auto-lock when away (checks after idle, locks if empty)"), target: self, action: #selector(togglePresence))
+        presenceCheck = UIStyle.switchRow(
+            L10n.tr("离开自动锁屏", "Auto-Lock When Away"),
+            subtitle: L10n.tr("键鼠无操作超时后短暂唤醒摄像头确认，无人则自动锁屏", "Briefly checks the camera after keyboard/mouse idle and locks if empty"),
+            target: self, action: #selector(togglePresence)
+        )
         presenceCheck.setAccessibilityHelp(L10n.tr("开启后感应键鼠空闲,超时才短暂开摄像头确认,无人则自动锁屏。", "When on, watches for keyboard/mouse idle, briefly confirms with the camera, and locks if no one is there."))
         inner.addArrangedSubview(presenceCheck)
+        UIStyle.fillWidth(presenceCheck, in: inner)
 
         presenceStatusHint = UIStyle.hint("")
         inner.addArrangedSubview(presenceStatusHint)
+        UIStyle.fillWidth(presenceStatusHint, in: inner)
 
         let sep1 = separatorView()
         inner.addArrangedSubview(sep1)
@@ -40,75 +46,90 @@ extension SettingsWindowController {
         // 1) 无操作多少秒后开始检测
         presenceLockStepper = makePresenceStepper(min: 3, max: 30, increment: 1, defaultValue: 8, action: #selector(presenceLockChanged))
         let lockRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
-        lockRow.addArrangedSubview(UIStyle.controlLabel(
-            L10n.tr("无操作多久后检测(秒)", "Idle before checking (s)"), width: UIStyle.Metrics.labelColumnWidth
-        ))
-        lockRow.addArrangedSubview(presenceLockStepper)
-        presenceLockValueLabel = UIStyle.valueLabel("8s")
-        presenceLockValueLabel.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        lockRow.addArrangedSubview(UIStyle.controlLabel(L10n.tr("无操作多久后检测", "Idle Before Checking")))
+        lockRow.addArrangedSubview(UIStyle.spacer())
+        presenceLockValueLabel = UIStyle.valueLabel("8s", width: 42)
         lockRow.addArrangedSubview(presenceLockValueLabel)
+        lockRow.addArrangedSubview(presenceLockStepper)
         inner.addArrangedSubview(lockRow)
+        UIStyle.fillWidth(lockRow, in: inner)
+
+        let sepT1 = separatorView()
+        inner.addArrangedSubview(sepT1)
+        UIStyle.fillWidth(sepT1, in: inner)
 
         // 2) 确认有人后多久复查(检测间隔)
         presenceConfirmStepper = makePresenceStepper(min: 10, max: 300, increment: 10, defaultValue: 60, action: #selector(presenceConfirmChanged))
         let confirmRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
-        confirmRow.addArrangedSubview(UIStyle.controlLabel(
-            L10n.tr("检测间隔(每多久复查,秒)", "Recheck every (s)"), width: UIStyle.Metrics.labelColumnWidth
-        ))
-        confirmRow.addArrangedSubview(presenceConfirmStepper)
-        presenceConfirmValueLabel = UIStyle.valueLabel("60s")
-        presenceConfirmValueLabel.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        confirmRow.addArrangedSubview(UIStyle.controlLabel(L10n.tr("复查检测间隔", "Recheck Interval")))
+        confirmRow.addArrangedSubview(UIStyle.spacer())
+        presenceConfirmValueLabel = UIStyle.valueLabel("60s", width: 42)
         confirmRow.addArrangedSubview(presenceConfirmValueLabel)
+        confirmRow.addArrangedSubview(presenceConfirmStepper)
         inner.addArrangedSubview(confirmRow)
+        UIStyle.fillWidth(confirmRow, in: inner)
+
+        let sepT2 = separatorView()
+        inner.addArrangedSubview(sepT2)
+        UIStyle.fillWidth(sepT2, in: inner)
 
         // 3) 宽限期
         presenceGraceStepper = makePresenceStepper(min: 5, max: 60, increment: 5, defaultValue: 15, action: #selector(presenceGraceChanged))
         let graceRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
-        graceRow.addArrangedSubview(UIStyle.controlLabel(
-            L10n.tr("开启/解锁后宽限(秒)", "Grace after unlock (s)"), width: UIStyle.Metrics.labelColumnWidth
-        ))
-        graceRow.addArrangedSubview(presenceGraceStepper)
-        presenceGraceValueLabel = UIStyle.valueLabel("15s")
-        presenceGraceValueLabel.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        graceRow.addArrangedSubview(UIStyle.controlLabel(L10n.tr("开启 / 解锁后宽限", "Grace After Unlock")))
+        graceRow.addArrangedSubview(UIStyle.spacer())
+        presenceGraceValueLabel = UIStyle.valueLabel("15s", width: 42)
         graceRow.addArrangedSubview(presenceGraceValueLabel)
+        graceRow.addArrangedSubview(presenceGraceStepper)
         inner.addArrangedSubview(graceRow)
+        UIStyle.fillWidth(graceRow, in: inner)
 
         let sep2 = separatorView()
         inner.addArrangedSubview(sep2)
         UIStyle.fillWidth(sep2, in: inner)
 
-        presenceStrangerCheck = UIStyle.switchRow(L10n.tr("陌生人也锁屏(需先注册主人脸)", "Lock on unfamiliar faces (enroll owner first)"), target: self, action: #selector(togglePresenceStranger))
+        presenceStrangerCheck = UIStyle.switchRow(
+            L10n.tr("陌生人也锁屏", "Lock on Unfamiliar Faces"),
+            subtitle: L10n.tr("看到人但不是主人脸也会锁屏，需先注册主人脸（特征仅存本机）", "Locks if the detected face doesn't match the enrolled owner (stored on-device)"),
+            target: self, action: #selector(togglePresenceStranger)
+        )
         presenceStrangerCheck.setAccessibilityHelp(L10n.tr("开启后,摄像头看到人但不是主人脸也会锁屏。只认「是主人/不是主人」,不识别具体是谁,特征只存本机。", "When on, a face that doesn't match the owner also locks the screen. It only answers owner-or-not, never identifies who; the feature vector stays on your Mac."))
         inner.addArrangedSubview(presenceStrangerCheck)
+        UIStyle.fillWidth(presenceStrangerCheck, in: inner)
 
-        let strangerRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp8)
-        presenceEnrollButton = UIStyle.secondaryButton(L10n.tr("注册主人脸", "Enroll owner face"), target: self, action: #selector(enrollOwnerFace))
-        strangerRow.addArrangedSubview(presenceEnrollButton)
+        let strangerRow = UIStyle.hStack(spacing: UIStyle.Metrics.sp10)
         presenceOwnerStatusLabel = UIStyle.hint("")
         strangerRow.addArrangedSubview(presenceOwnerStatusLabel)
+        strangerRow.addArrangedSubview(UIStyle.spacer())
+        presenceEnrollButton = UIStyle.secondaryButton(L10n.tr("注册主人脸", "Enroll Owner"), symbol: "person.badge.plus", target: self, action: #selector(enrollOwnerFace))
+        strangerRow.addArrangedSubview(presenceEnrollButton)
         inner.addArrangedSubview(strangerRow)
-
-        presenceSaveCheck = UIStyle.switchRow(L10n.tr("锁屏前保存摄像头快照(排查误锁用)", "Save camera snapshot before locking (debug)"), target: self, action: #selector(togglePresenceSave))
-        presenceSaveCheck.setAccessibilityHelp(L10n.tr("确认无人并即将锁屏时,把那刻画面存到本机 presence-cap 目录,方便核对当时是否真的没人。只留本机,可随时删除。", "When a lock is about to happen, save that frame to the local presence-cap folder to verify whether anyone was really there. Stays on your Mac; feel free to delete."))
-        inner.addArrangedSubview(presenceSaveCheck)
-
-        inner.addArrangedSubview(UIStyle.hint(
-            L10n.tr("保存位置:配置文件同目录下的 Presence-cap 子文件夹,只有无人判定触发锁屏时才写。", "Saved under the Presence-cap folder next to your config; written only when a no-face check triggers a lock.")
-        ))
+        UIStyle.fillWidth(strangerRow, in: inner)
 
         let sep3 = separatorView()
         inner.addArrangedSubview(sep3)
         UIStyle.fillWidth(sep3, in: inner)
 
-        inner.addArrangedSubview(UIStyle.hint(
-            L10n.tr(
-            "说明:无操作满第 1 个秒数后开摄像头检测人脸;确认有人且仍无操作,每隔第 2 个秒数复查一次;一旦有操作重新累计第 1 个秒数。锁屏后看守休眠,必须输密码或 Touch ID 解锁(macOS 安全限制)。录屏占用摄像头时看守自动让路。",
-            "After idle past the 1st value the camera checks your face; if you're there and still idle, it rechecks every (2nd value); any input restarts the 1st countdown. After locking you must enter your password or Touch ID — macOS never lets apps unlock for you. The watch yields while recording uses the camera."
-        )))
+        presenceSaveCheck = UIStyle.switchRow(
+            L10n.tr("锁屏前保存摄像头快照", "Save Snapshot Before Locking"),
+            subtitle: L10n.tr("仅排查误锁用，保存在配置目录的 Presence-cap 文件夹内", "Debug only — saved in the local Presence-cap folder next to config"),
+            target: self, action: #selector(togglePresenceSave)
+        )
+        presenceSaveCheck.setAccessibilityHelp(L10n.tr("确认无人并即将锁屏时,把那刻画面存到本机 presence-cap 目录,方便核对当时是否真的没人。只留本机,可随时删除。", "When a lock is about to happen, save that frame to the local presence-cap folder to verify whether anyone was really there. Stays on your Mac; feel free to delete."))
+        inner.addArrangedSubview(presenceSaveCheck)
+        UIStyle.fillWidth(presenceSaveCheck, in: inner)
 
         let card = cardBox(containing: inner)
         stack.addArrangedSubview(card)
         UIStyle.fillWidth(card, in: stack)
+
+        let note = UIStyle.hint(
+            L10n.tr(
+            "说明：无操作满检测时间后开摄像头确认；确认有人且仍无操作，按复查间隔复查；任意键鼠操作会重置计时。锁屏后须输密码或 Touch ID 解锁，录屏占用摄像头时自动让路。",
+            "After idle past the check delay, the camera confirms presence and rechecks on interval while idle; any input resets the timer. Unlock requires password or Touch ID; yields while screen recording uses the camera."
+        ))
+        stack.addArrangedSubview(note)
+        UIStyle.fillWidth(note, in: stack)
     }
 
     func reloadPresenceControls() {

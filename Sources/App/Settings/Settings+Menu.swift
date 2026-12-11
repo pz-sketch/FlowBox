@@ -21,7 +21,7 @@ extension SettingsWindowController {
             ("goUp", L10n.tr("进入上级目录", "Enclosing Folder")),
             ("newFile", L10n.tr("新建文件", "New File")),
         ]
-        let checksStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp2)
+        let checksStack = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
         for (index, item) in menuItems.enumerated() {
             let (key, title) = item
             let check = UIStyle.switchRow(title, target: self, action: #selector(toggleMenu(_:)))
@@ -60,13 +60,12 @@ extension SettingsWindowController {
         let hiderInner = UIStyle.vStack(spacing: UIStyle.Metrics.sp8)
         hiderCheck = UIStyle.switchRow(
             L10n.tr("收纳菜单栏图标", "Collapse menu bar icons"),
+            subtitle: L10n.tr("开启后菜单栏最右多出「«」，点击查看被刘海或空间挤掉的图标", "Adds « at the far right to reveal icons hidden by the notch or limited space"),
             target: self, action: #selector(toggleHider)
         )
         hiderCheck.setAccessibilityHelp(L10n.tr("将溢出的菜单栏图标收纳到箭头菜单。", "Place overflow menu bar icons in the arrow menu."))
         hiderInner.addArrangedSubview(hiderCheck)
-        hiderInner.addArrangedSubview(UIStyle.hint(
-            L10n.tr("开启后菜单栏最右多出箭头「«」:顶部图标被刘海/空间挤掉时,点箭头查看并打开它们;首次需授权「屏幕录制」", "Adds « at the far right; when icons overflow the notch, click « to reveal them. Requires Screen Recording")
-        ))
+        UIStyle.fillWidth(hiderCheck, in: hiderInner)
         let hiderCard = cardBox(containing: hiderInner)
         stack.addArrangedSubview(hiderCard)
         UIStyle.fillWidth(hiderCard, in: stack)

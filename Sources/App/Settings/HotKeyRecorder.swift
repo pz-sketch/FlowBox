@@ -6,24 +6,70 @@ import os
 /// 快捷键录制框:点击进入录制,按下组合键生效,Esc 取消,点击别处恢复原值
 final class HotKeyRecorder: NSTextField {
 
+    private final class CenteredCell: NSTextFieldCell {
+        override func drawingRect(forBounds rect: NSRect) -> NSRect {
+            var r = super.drawingRect(forBounds: rect)
+            let size = cellSize(forBounds: rect)
+            let dy = floor((rect.height - size.height) / 2)
+            if dy > 0 {
+                r.origin.y += dy
+                r.size.height -= dy
+            }
+            return r
+        }
+    }
+
+    override class var cellClass: AnyClass? {
+        get { CenteredCell.self }
+        set {}
+    }
+
+    private var isHovered = false { didSet { if oldValue != isHovered { updateBorder(accent: recording) } } }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         styleField()
     }
     required init?(coder: NSCoder) { super.init(coder: coder); styleField() }
 
+    override var intrinsicContentSize: NSSize {
+        var s = super.intrinsicContentSize
+        s.height = max(s.height, UIStyle.Metrics.controlHeight)
+        return s
+    }
+
     func styleField() {
         wantsLayer = true
-        layer?.cornerRadius = UIStyle.Metrics.radiusS
+        layer?.cornerRadius = UIStyle.Metrics.radiusM
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1
         isBezeled = false
+        isBordered = false
         drawsBackground = false
-        font = UIStyle.Text.mono(12)
+        isEditable = false
+        isSelectable = false
+        font = UIStyle.Text.mono(12, weight: .medium)
         textColor = UIStyle.Palette.text
         alignment = .center
+        focusRingType = .none
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(equalToConstant: UIStyle.Metrics.controlHeight).isActive = true
         updateBorder(accent: recording)
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        ))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
@@ -47,6 +93,7 @@ final class HotKeyRecorder: NSTextField {
             recording = false
             HotKeyCenter.shared.isPaused = false
             stringValue = savedName
+            updateBorder(accent: false)
         }
         return super.resignFirstResponder()
     }
@@ -89,10 +136,18 @@ final class HotKeyRecorder: NSTextField {
     private func updateBorder(accent: Bool) {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.borderColor = (accent ? UIStyle.Palette.accent : UIStyle.Palette.controlBorder).cgColor
-            layer?.backgroundColor = UIStyle.Palette.control.cgColor
+            if accent {
+                layer?.backgroundColor = UIStyle.Palette.accentFaint.cgColor
+            } else if isHovered {
+                layer?.backgroundColor = UIStyle.Palette.hoverFill.cgColor
+            } else {
+                layer?.backgroundColor = UIStyle.Palette.control.cgColor
+            }
         }
         layer?.borderWidth = accent ? 1.5 : 1
+        textColor = accent ? UIStyle.Palette.accent : UIStyle.Palette.text
     }
+
     private func startRecording() {
         guard !recording else { return }
         recording = true
