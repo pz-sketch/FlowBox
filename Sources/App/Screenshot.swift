@@ -1092,7 +1092,7 @@ final class OverlayView: NSView {
         )
         field.font = UIStyle.Text.hudText(OverlayView.textFontSize)
         field.textColor = penColor
-        field.backgroundColor = UIStyle.Palette.HUD.toolbarFill
+        field.backgroundColor = UIStyle.Palette.HUD.panel
         field.drawsBackground = true
         field.isBordered = false
         field.wantsLayer = true
@@ -1224,18 +1224,18 @@ final class OverlayView: NSView {
         }
     }
 
-    /// 在覆盖层内绘制深色曜石悬浮胶囊工具条（CleanShot X 高对比风格）
+    /// 在覆盖层内绘制高对比纯白悬浮胶囊工具条
     private func drawToolbar() {
         guard let (tbRect, buttons, dividers) = toolbarLayout() else { return }
         let hud = UIStyle.Palette.HUD.self
         let pillRadius: CGFloat = 14
 
-        // 深色曜石底板 + 层次投影
+        // 纯白悬浮底板 + 柔和投影
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
-        shadow.shadowColor = hud.shadow
-        shadow.shadowOffset = NSSize(width: 0, height: 8)
-        shadow.shadowBlurRadius = 22
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.26)
+        shadow.shadowOffset = NSSize(width: 0, height: 6)
+        shadow.shadowBlurRadius = 18
         shadow.set()
         hud.toolbarFill.setFill()
         NSBezierPath(roundedRect: tbRect, xRadius: pillRadius, yRadius: pillRadius).fill()
@@ -1291,26 +1291,29 @@ final class OverlayView: NSView {
                 NSBezierPath(roundedRect: r, xRadius: btnRadius, yRadius: btnRadius).fill()
             }
 
-            if let image = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: action.title) {
-                image.isTemplate = true
-                let iconSize: CGFloat = isConfirm ? 16 : 17
-                let iconRect = NSRect(x: r.midX - iconSize / 2, y: r.midY - iconSize / 2, width: iconSize, height: iconSize)
+            if let baseImage = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: action.title) {
                 let iconColor: NSColor
                 if isConfirm {
                     iconColor = dimmed ? hud.text.withAlphaComponent(0.4) : hud.text
                 } else if action == .cancel && isHovered {
-                    iconColor = NSColor(srgbRed: 1.0, green: 0.42, blue: 0.40, alpha: 1)
+                    iconColor = NSColor.systemRed
                 } else if isActive {
                     iconColor = hud.iconActive
                 } else {
                     iconColor = dimmed ? hud.textOnLightDim : hud.textOnLight
                 }
-                // isFlipped=true 的视图里直接 draw 会垂直镜像,checkmark 这类不对称符号会显成"反钩"
-                // 用 respectFlipped:true 保证朝向正确;同时先 set 颜色让模板按该色着染
-                NSGraphicsContext.saveGraphicsState()
-                iconColor.set()
+                let weight: NSFont.Weight = (isConfirm || isActive) ? .semibold : .medium
+                let symCfg = NSImage.SymbolConfiguration(pointSize: isConfirm ? 14 : 15, weight: weight)
+                    .applying(NSImage.SymbolConfiguration(paletteColors: [iconColor]))
+                let image = baseImage.withSymbolConfiguration(symCfg) ?? baseImage
+                // 按符号原始比例居中绘制，避免拉伸变形，同时用 paletteColors 确保真正着染目标色
+                let maxSide: CGFloat = 18
+                let raw = image.size
+                let fitScale = min(1, min(maxSide / max(1, raw.width), maxSide / max(1, raw.height)))
+                let drawW = raw.width * fitScale
+                let drawH = raw.height * fitScale
+                let iconRect = NSRect(x: r.midX - drawW / 2, y: r.midY - drawH / 2, width: drawW, height: drawH)
                 image.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-                NSGraphicsContext.restoreGraphicsState()
             }
         }
 
@@ -1425,11 +1428,11 @@ final class OverlayView: NSView {
         shadow.shadowOffset = NSSize(width: 0, height: 6)
         shadow.shadowBlurRadius = 18
         shadow.set()
-        hud.toolbarFill.setFill()
+        hud.panel.setFill()
         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
         NSGraphicsContext.restoreGraphicsState()
 
-        hud.toolbarBorderInner.setStroke()
+        hud.panelBorder.setStroke()
         NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: radius, yRadius: radius).stroke()
         (text as NSString).draw(at: NSPoint(x: boxX + padX, y: boxY + padY), withAttributes: attrs)
     }

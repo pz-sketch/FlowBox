@@ -137,28 +137,28 @@ enum UIStyle {
             /// 自动消失的结果提示条
             static let toastFill = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.92)
 
-            /// 截图工具条（深色曜石悬浮胶囊）
-            static let toolbarFill = NSColor(srgbRed: 0.10, green: 0.11, blue: 0.13, alpha: 0.92)
-            static let toolbarBorderOuter = NSColor.black.withAlphaComponent(0.45)
-            static let toolbarBorderInner = NSColor.white.withAlphaComponent(0.16)
-            static let groupFill = NSColor.white.withAlphaComponent(0.06)
-            static let groupBorder = NSColor.white.withAlphaComponent(0.10)
-            static let groupDivider = NSColor.white.withAlphaComponent(0.14)
-            static let buttonHover = NSColor.white.withAlphaComponent(0.14)
-            static let confirmFill = NSColor(srgbRed: 0.18, green: 0.78, blue: 0.44, alpha: 1.0)
-            static let confirmHover = NSColor(srgbRed: 0.22, green: 0.84, blue: 0.49, alpha: 1.0)
-            static let cancelHover = NSColor.systemRed.withAlphaComponent(0.26)
+            /// 截图工具条（高对比纯白悬浮胶囊）
+            static let toolbarFill = NSColor.white.withAlphaComponent(0.96)
+            static let toolbarBorderOuter = NSColor.black.withAlphaComponent(0.12)
+            static let toolbarBorderInner = NSColor.white.withAlphaComponent(0.85)
+            static let groupFill = NSColor.black.withAlphaComponent(0.05)
+            static let groupBorder = NSColor.black.withAlphaComponent(0.08)
+            static let groupDivider = NSColor.black.withAlphaComponent(0.11)
+            static let buttonHover = NSColor.black.withAlphaComponent(0.075)
+            static let confirmFill = NSColor(srgbRed: 0.16, green: 0.76, blue: 0.42, alpha: 1.0)
+            static let confirmHover = NSColor(srgbRed: 0.13, green: 0.70, blue: 0.37, alpha: 1.0)
+            static let cancelHover = NSColor.systemRed.withAlphaComponent(0.12)
             static let iconActive = NSColor.white
             static let iconActiveFill = NSColor.controlAccentColor
-            static let iconActiveBorder = NSColor.white.withAlphaComponent(0.28)
+            static let iconActiveBorder = NSColor.controlAccentColor.withAlphaComponent(0.35)
             static let labelFill = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.88)
             static let hintFill = NSColor(srgbRed: 0.09, green: 0.10, blue: 0.12, alpha: 0.86)
 
             /// 文字
             static let text = NSColor.white
             static let textDim = NSColor.white.withAlphaComponent(0.86)
-            static let textOnLight = NSColor.white.withAlphaComponent(0.92)
-            static let textOnLightDim = NSColor.white.withAlphaComponent(0.32)
+            static let textOnLight = NSColor(white: 0.14, alpha: 1.0)
+            static let textOnLightDim = NSColor(white: 0.14, alpha: 0.30)
 
             /// 选区与手柄
             static let selectionStroke = NSColor.white

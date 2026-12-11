@@ -1097,26 +1097,25 @@ private final class CountdownPanel: NSPanel {
         hidesOnDeactivate = false
         sharingType = .none
 
-        // 中央内容用 Auto Layout 居中，数字/提示/按钮间距不再随屏幕尺寸写死
+        // 中央内容用垂直栈居中：栈会自动按最宽子视图撑开自身宽度，避免容器 width=0 导致子视图被裁掉
         guard let cv = contentView else { return }
-        let center = NSView()
-        center.translatesAutoresizingMaskIntoConstraints = false
+        let center = UIStyle.vStack(spacing: UIStyle.Metrics.sp16, alignment: .centerX)
         cv.addSubview(center)
 
-        // 居中曜石磨砂圆环承托倒计时数字，高级感远胜裸字浮空
+        // 居中曜石磨砂圆环承托倒计时数字（外圈带一圈录制红晕边框）
         let badgeSize: CGFloat = 176
         let badge = NSView()
         badge.wantsLayer = true
         badge.layer?.backgroundColor = UIStyle.Palette.HUD.panel.cgColor
         badge.layer?.cornerRadius = badgeSize / 2
-        badge.layer?.borderWidth = 1.5
-        badge.layer?.borderColor = UIStyle.Palette.HUD.panelBorder.cgColor
+        badge.layer?.borderWidth = 2
+        badge.layer?.borderColor = NSColor.systemRed.withAlphaComponent(0.75).cgColor
         badge.layer?.shadowColor = UIStyle.Palette.HUD.shadow.cgColor
         badge.layer?.shadowOpacity = 1
         badge.layer?.shadowRadius = 28
         badge.layer?.shadowOffset = NSSize(width: 0, height: -8)
         badge.translatesAutoresizingMaskIntoConstraints = false
-        center.addSubview(badge)
+        center.addArrangedSubview(badge)
 
         label.font = UIStyle.Text.hudText(96, weight: .bold)
         label.textColor = UIStyle.Palette.HUD.text
@@ -1129,25 +1128,38 @@ private final class CountdownPanel: NSPanel {
         label.setAccessibilityLabel(L10n.tr("录屏倒计时", "Recording countdown"))
         badge.addSubview(label)
 
+        // 提示文案包进深色胶囊，白底网页上也清晰可读
+        let hintPill = NSView()
+        hintPill.wantsLayer = true
+        hintPill.layer?.backgroundColor = UIStyle.Palette.HUD.panel.cgColor
+        hintPill.layer?.cornerRadius = 16
+        hintPill.layer?.cornerCurve = .continuous
+        hintPill.layer?.borderWidth = 1
+        hintPill.layer?.borderColor = UIStyle.Palette.HUD.panelBorder.cgColor
+        hintPill.translatesAutoresizingMaskIntoConstraints = false
+
         let hint = NSTextField(labelWithString: L10n.tr("即将开始全屏录制  ·  顶部控制条可停止", "Fullscreen recording will start  ·  Use top bar to stop"))
         hint.font = UIStyle.Text.hudText(13.5, weight: .medium)
-        hint.textColor = UIStyle.Palette.HUD.textDim
+        hint.textColor = UIStyle.Palette.HUD.text
         hint.alignment = .center
         hint.translatesAutoresizingMaskIntoConstraints = false
         hint.setAccessibilityElement(true)
         hint.setAccessibilityLabel(L10n.tr("录屏提示：按 Esc 取消", "Recording hint: press Esc to cancel"))
-        center.addSubview(hint)
+        hintPill.addSubview(hint)
+        center.addArrangedSubview(hintPill)
 
-        // HUD 风格按钮：半透明白底 + 描边，与深色遮罩统一
+        // HUD 风格取消按钮
         let cancel = HUDPillButton()
         cancel.bezelStyle = .inline
         cancel.isBordered = false
-        cancel.normalFill = NSColor.white.withAlphaComponent(0.14)
-        cancel.hoverFill = NSColor.white.withAlphaComponent(0.24)
+        cancel.normalFill = UIStyle.Palette.HUD.panel
+        cancel.hoverFill = NSColor.systemRed.withAlphaComponent(0.85)
         cancel.fill = cancel.normalFill
         cancel.stroke = UIStyle.Palette.HUD.panelBorder
         cancel.strokeWidth = 1
         cancel.radius = 17
+        cancel.horizontalPadding = 18
+        cancel.fixedHeight = 34
         cancel.attributedTitle = NSAttributedString(string: L10n.tr("取消录制  Esc", "Cancel  Esc"), attributes: [
             .foregroundColor: UIStyle.Palette.HUD.text, .font: UIStyle.Text.hudText(13, weight: .medium),
         ])
@@ -1158,27 +1170,24 @@ private final class CountdownPanel: NSPanel {
         cancel.setAccessibilityElement(true)
         cancel.setAccessibilityLabel(L10n.tr("取消录制", "Cancel recording"))
         cancel.setAccessibilityHelp(L10n.tr("按 Esc 也可取消", "Press Esc to cancel"))
-        center.addSubview(cancel)
+        center.addArrangedSubview(cancel)
 
         NSLayoutConstraint.activate([
             center.centerXAnchor.constraint(equalTo: cv.centerXAnchor),
             center.centerYAnchor.constraint(equalTo: cv.centerYAnchor),
 
-            badge.topAnchor.constraint(equalTo: center.topAnchor),
-            badge.centerXAnchor.constraint(equalTo: center.centerXAnchor),
             badge.widthAnchor.constraint(equalToConstant: badgeSize),
             badge.heightAnchor.constraint(equalToConstant: badgeSize),
 
             label.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
             label.centerYAnchor.constraint(equalTo: badge.centerYAnchor),
 
-            hint.topAnchor.constraint(equalTo: badge.bottomAnchor, constant: UIStyle.Metrics.sp20),
-            hint.centerXAnchor.constraint(equalTo: center.centerXAnchor),
+            hint.leadingAnchor.constraint(equalTo: hintPill.leadingAnchor, constant: 16),
+            hint.trailingAnchor.constraint(equalTo: hintPill.trailingAnchor, constant: -16),
+            hint.topAnchor.constraint(equalTo: hintPill.topAnchor, constant: 7),
+            hint.bottomAnchor.constraint(equalTo: hintPill.bottomAnchor, constant: -7),
 
-            cancel.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: UIStyle.Metrics.sp16),
-            cancel.bottomAnchor.constraint(equalTo: center.bottomAnchor),
-            cancel.centerXAnchor.constraint(equalTo: center.centerXAnchor),
-            cancel.widthAnchor.constraint(greaterThanOrEqualToConstant: 156),
+            cancel.widthAnchor.constraint(greaterThanOrEqualToConstant: 148),
             cancel.heightAnchor.constraint(equalToConstant: 34),
         ])
     }
